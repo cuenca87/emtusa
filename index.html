@@ -151,7 +151,7 @@ body{font-family:-apple-system,sans-serif}
   </div>
   <div id="sug-list"></div>
   <div id="stop-dash">
-    <div class="sd-title"><span id="sd-label"></span><span class="sd-close" onclick="closeStopDash()">✕</span></div>
+    <div class="sd-title"><span id="sd-label"></span><div style="display:flex;gap:10px;align-items:center"><span id="sd-min" onclick="toggleStopDash()" style="cursor:pointer;font-size:16px;color:#aaa;user-select:none;line-height:1">▾</span><span class="sd-close" onclick="closeStopDash()">✕</span></div></div>
     <div id="sd-stops"></div>
   </div>
 </div>
@@ -921,6 +921,21 @@ async function loadBici(){
 let allStops=null,searchMarker=null,nearbyMarkers=L.layerGroup().addTo(map),stopsLayer=null;
 let walkLayer=null,walkOriginLat=null,walkOriginLon=null;
 
+function toggleStopDash(){
+  const body=document.getElementById('sd-stops'),btn=document.getElementById('sd-min');
+  if(!body)return;
+  const minimized=body.style.display==='none';
+  body.style.display=minimized?'block':'none';
+  if(btn)btn.textContent=minimized?'▾':'▴';
+}
+function toggleNearResults(){
+  const body=document.getElementById('near-results-body'),btn=document.getElementById('near-min-btn');
+  if(!body)return;
+  const minimized=body.style.display==='none';
+  body.style.display=minimized?'block':'none';
+  if(btn)btn.textContent=minimized?'▾':'▴';
+}
+
 async function walkTo(destLat,destLon){
   if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
   if(walkOriginLat===null)return;
@@ -1029,6 +1044,7 @@ async function showStopDash(stop){
   const container=document.getElementById("sd-stops");
   document.getElementById("sd-label").innerHTML=`${stop.name} <span class="sd-code">#${stop.id}</span>`;
   container.innerHTML="<div style='color:#888;font-size:12px'>Cargando...</div>";
+  container.style.display="block";const sdm=document.getElementById('sd-min');if(sdm)sdm.textContent='▾';
   panel.style.display="block";
 
   let html="";
@@ -1105,6 +1121,7 @@ async function showNearby(lat,lon){
   const container=document.getElementById("sd-stops");
   document.getElementById("sd-label").innerHTML="Paradas cercanas";
   container.innerHTML="<div style='color:#888;font-size:12px'>Cargando tiempos...</div>";
+  container.style.display="block";const sdm2=document.getElementById('sd-min');if(sdm2)sdm2.textContent='▾';
   panel.style.display="block";
 
   let html="";
@@ -1344,11 +1361,12 @@ function showNearStation(lat,lon){
   const isBici=currentMode==='bici';
   const items=isBici?findNearestBici(lat,lon):findNearestTaxi(lat,lon);
   if(!items.length){el.innerHTML='<div style="padding:10px;color:#94a3b8;text-align:center;font-size:12px">'+(isBici?'Datos no disponibles aún, espera un momento.':'Sin paradas cercanas')+'</div>';return;}
-  el.innerHTML=items.map(s=>{
+  const cardsHtml=items.map(s=>{
     const dist=s.dist<1000?Math.round(s.dist)+'m':(s.dist/1000).toFixed(1)+'km';
     if(isBici){const col=biciColor(s.bikes);return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span style="color:${col};font-weight:700">🚲 ${s.bikes} bicis</span></div><button class="walk-btn" onclick="walkTo(${s.lat},${s.lon})">🚶 Cómo llegar</button></div>`;}
     return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span><a href="tel:985141111" style="color:#f59e0b;text-decoration:none;font-weight:700">☎ 985 14 11 11</a></span></div><button class="walk-btn" onclick="walkTo(${s.lat},${s.lon})">🚶 Cómo llegar</button></div>`;
   }).join('');
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:4px"><span style="font-size:12px;font-weight:600;color:${isBici?'#4ade80':'#f59e0b'}">${isBici?'🚲':'🚕'} Más cercanas</span><span id="near-min-btn" onclick="toggleNearResults()" style="cursor:pointer;font-size:16px;color:#aaa;user-select:none;line-height:1">▾</span></div><div id="near-results-body">${cardsHtml}</div>`;
 }
 
 function nearGps(){
