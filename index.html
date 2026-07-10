@@ -925,7 +925,7 @@ async function walkTo(destLat,destLon){
   if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
   if(walkOriginLat===null)return;
   try{
-    const r=await fetch(`https://router.project-osrm.org/route/v1/foot/${walkOriginLon},${walkOriginLat};${destLon},${destLat}?overview=full&geometries=geojson`);
+    const r=await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${walkOriginLon},${walkOriginLat};${destLon},${destLat}?overview=full&geometries=geojson`);
     const d=await r.json();
     if(!d.routes?.length)return;
     const route=d.routes[0];
