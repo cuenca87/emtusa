@@ -871,6 +871,7 @@ function setMode(mode){
   if(aemetLayer&&map.hasLayer(aemetLayer))map.removeLayer(aemetLayer);
   if(playasLayer){if(mode==="playas")playasLayer.addTo(map);else map.removeLayer(playasLayer)}
   if(nearbyMarkers&&mode!=="bus")nearbyMarkers.clearLayers();
+  if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
 
   if(biciTimer&&mode!=="bici"){clearInterval(biciTimer);biciTimer=null}
   if(mode==="bici"){loadBici();if(!biciTimer)biciTimer=setInterval(loadBici,30000)}
