@@ -125,6 +125,8 @@ body{font-family:-apple-system,sans-serif}
 .near-card:last-child{border:none}
 .near-name{font-size:12px;font-weight:700;color:#fff;margin-bottom:3px}
 .near-info{font-size:11px;color:#94a3b8;display:flex;gap:10px}
+.walk-btn{margin-top:7px;width:100%;padding:6px 8px;border:none;border-radius:8px;background:rgba(74,222,128,.13);color:#4ade80;font-size:11px;font-weight:600;cursor:pointer;text-align:left}
+.walk-btn:active{background:rgba(74,222,128,.28)}
 </style>
 </head>
 <body>
@@ -318,6 +320,8 @@ function cleanAllLayers(){
   document.getElementById("aire-panel").style.display="none";
   document.getElementById("mar-panel").style.display="none";
   if(biciTimer){clearInterval(biciTimer);biciTimer=null}
+  if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
+  walkOriginLat=null;walkOriginLon=null;
 }
 
 function toggleCompare(){
@@ -915,6 +919,23 @@ async function loadBici(){
 
 // --- Search + Dashboard ---
 let allStops=null,searchMarker=null,nearbyMarkers=L.layerGroup().addTo(map),stopsLayer=null;
+let walkLayer=null,walkOriginLat=null,walkOriginLon=null;
+
+async function walkTo(destLat,destLon){
+  if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
+  if(walkOriginLat===null)return;
+  try{
+    const r=await fetch(`https://router.project-osrm.org/route/v1/foot/${walkOriginLon},${walkOriginLat};${destLon},${destLat}?overview=full&geometries=geojson`);
+    const d=await r.json();
+    if(!d.routes?.length)return;
+    const route=d.routes[0];
+    walkLayer=L.geoJSON(route.geometry,{style:{color:'#4ade80',weight:4,opacity:.85,dashArray:'8,6'}}).addTo(map);
+    const dist=route.distance<1000?Math.round(route.distance)+' m':(route.distance/1000).toFixed(1)+' km';
+    const dur=Math.round(route.duration/60);
+    map.fitBounds(walkLayer.getBounds(),{padding:[50,50]});
+    walkLayer.bindPopup(`🚶 ${dist} · ${dur} min a pie`).openPopup();
+  }catch{}
+}
 const CARTO_CANDIDATES="https://www.cartociudad.es/geocoder/api/geocoder/candidates";
 const CARTO_FIND="https://www.cartociudad.es/geocoder/api/geocoder/find";
 
@@ -1067,6 +1088,8 @@ function gpsSearch(){
 async function showNearby(lat,lon){
   nearbyMarkers.clearLayers();
   if(searchMarker){map.removeLayer(searchMarker);searchMarker=null}
+  if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
+  walkOriginLat=lat;walkOriginLon=lon;
   searchMarker=L.marker([lat,lon],{zIndexOffset:2000}).addTo(map).bindPopup("Tu ubicación").openPopup();
   map.setView([lat+0.003,lon],16);
 
@@ -1099,7 +1122,7 @@ async function showNearby(lat,lon){
       }else{arrivalsHtml=`<div style="color:#666;font-size:11px">Sin buses en este momento</div>`}
     }catch{arrivalsHtml=`<div style="color:#666;font-size:11px">Error al consultar</div>`}
 
-    html+=`<div class="stop-card"><div class="stop-name">${s.name}</div><div class="stop-dist">A ${distTxt}</div>${arrivalsHtml}</div>`;
+    html+=`<div class="stop-card"><div class="stop-name">${s.name}</div><div class="stop-dist">A ${distTxt}</div>${arrivalsHtml}<button class="walk-btn" onclick="walkTo(${s.lat},${s.lon})">🚶 Cómo llegar</button></div>`;
   }
   container.innerHTML=html;
 }
@@ -1311,6 +1334,8 @@ function findNearestTaxi(lat,lon,n=3){
 
 function showNearStation(lat,lon){
   if(searchMarker){map.removeLayer(searchMarker);searchMarker=null;}
+  if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
+  walkOriginLat=lat;walkOriginLon=lon;
   searchMarker=L.marker([lat,lon],{zIndexOffset:2000}).addTo(map).bindPopup('Tu ubicación').openPopup();
   map.setView([lat+0.003,lon],15);
 
@@ -1321,8 +1346,8 @@ function showNearStation(lat,lon){
   if(!items.length){el.innerHTML='<div style="padding:10px;color:#94a3b8;text-align:center;font-size:12px">'+(isBici?'Datos no disponibles aún, espera un momento.':'Sin paradas cercanas')+'</div>';return;}
   el.innerHTML=items.map(s=>{
     const dist=s.dist<1000?Math.round(s.dist)+'m':(s.dist/1000).toFixed(1)+'km';
-    if(isBici){const col=biciColor(s.bikes);return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span style="color:${col};font-weight:700">🚲 ${s.bikes} bicis</span></div></div>`;}
-    return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span><a href="tel:985141111" style="color:#f59e0b;text-decoration:none;font-weight:700">☎ 985 14 11 11</a></span></div></div>`;
+    if(isBici){const col=biciColor(s.bikes);return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span style="color:${col};font-weight:700">🚲 ${s.bikes} bicis</span></div><button class="walk-btn" onclick="walkTo(${s.lat},${s.lon})">🚶 Cómo llegar</button></div>`;}
+    return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span><a href="tel:985141111" style="color:#f59e0b;text-decoration:none;font-weight:700">☎ 985 14 11 11</a></span></div><button class="walk-btn" onclick="walkTo(${s.lat},${s.lon})">🚶 Cómo llegar</button></div>`;
   }).join('');
 }
 
