@@ -937,6 +937,17 @@ function toggleNearResults(){
   if(btn)btn.textContent=minimized?'▾':'▴';
 }
 
+function walkToStop(destLat,destLon){
+  if(walkOriginLat!==null){walkTo(destLat,destLon);return;}
+  if(!navigator.geolocation){alert('Geolocalización no disponible');return}
+  showStatus('Obteniendo ubicación...');
+  navigator.geolocation.getCurrentPosition(
+    p=>{showStatus('');walkOriginLat=p.coords.latitude;walkOriginLon=p.coords.longitude;walkTo(destLat,destLon);},
+    e=>{showStatus('');alert('Error GPS: '+e.message);},
+    {enableHighAccuracy:true,timeout:10000}
+  );
+}
+
 async function walkTo(destLat,destLon){
   if(walkLayer){map.removeLayer(walkLayer);walkLayer=null;}
   if(walkOriginLat===null)return;
@@ -984,7 +995,7 @@ function buildStopsLayer(){
   if(stopsLayer||!allStops)return;
   stopsLayer=L.layerGroup();
   allStops.forEach(s=>{
-    L.circleMarker([s.lat,s.lon],{radius:5,fillColor:"#1565C0",color:"#fff",weight:1.5,fillOpacity:0.8})
+    L.circleMarker([s.lat,s.lon],{radius:7,fillColor:"#1565C0",color:"#fff",weight:1.5,fillOpacity:0.8})
       .addTo(stopsLayer)
       .bindTooltip(s.name,{direction:"top",offset:[0,-6],className:"stop-label"})
       .on("click",()=>showStopDash(s));
@@ -1037,8 +1048,7 @@ function setBusTab(tab){
 async function showStopDash(stop){
   nearbyMarkers.clearLayers();
   if(searchMarker){map.removeLayer(searchMarker);searchMarker=null}
-  L.circleMarker([stop.lat,stop.lon],{radius:10,fillColor:"#1565C0",color:"#fff",weight:3,fillOpacity:0.9}).addTo(nearbyMarkers)
-    .bindTooltip(stop.name,{permanent:true,direction:"right",offset:[10,0],className:"stop-label"});
+  L.circleMarker([stop.lat,stop.lon],{radius:10,fillColor:"#1565C0",color:"#fff",weight:3,fillOpacity:0.9}).addTo(nearbyMarkers);
   map.setView([stop.lat+0.002,stop.lon],17);
 
   const panel=document.getElementById("stop-dash");
@@ -1059,7 +1069,7 @@ async function showStopDash(stop){
       }).join("");
     }else{html=`<div style="color:#666;font-size:12px">Sin buses en este momento</div>`}
   }catch{html=`<div style="color:#666;font-size:12px">Error al consultar</div>`}
-  container.innerHTML=html;
+  container.innerHTML=html+`<button class="walk-btn" onclick="walkToStop(${stop.lat},${stop.lon})" style="margin-top:10px">🚶 Cómo llegar</button>`;
 }
 
 function closeStopDash(){document.getElementById("stop-dash").style.display="none";nearbyMarkers.clearLayers();if(searchMarker){map.removeLayer(searchMarker);searchMarker=null}}
