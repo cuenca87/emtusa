@@ -933,7 +933,7 @@ async function walkTo(destLat,destLon){
     const dist=route.distance<1000?Math.round(route.distance)+' m':(route.distance/1000).toFixed(1)+' km';
     const dur=Math.round(route.duration/60);
     map.fitBounds(walkLayer.getBounds(),{padding:[50,50]});
-    walkLayer.bindPopup(`🚶 ${dist} · ${dur} min a pie`).openPopup();
+    walkLayer.bindPopup(`🚶 ${dist} · ${dur} min a pie`,{autoPan:false}).openPopup();
   }catch{}
 }
 const CARTO_CANDIDATES="https://www.cartociudad.es/geocoder/api/geocoder/candidates";
