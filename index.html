@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1565C0">
+<title>EMTUSA Gijón</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{font-family:-apple-system,sans-serif}
+#map{width:100%;height:100%}
+#status{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:1000;background:rgba(0,0,0,.8);color:#fff;padding:8px 16px;border-radius:20px;font-size:12px;display:none;backdrop-filter:blur(6px);max-width:90%}
+#pbar{position:fixed;top:42px;left:50%;transform:translateX(-50%);z-index:1000;width:200px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;display:none;backdrop-filter:blur(6px)}
+#pbar>div{height:100%;background:#64B5F6;border-radius:2px;transition:width .2s}
+#legend{position:fixed;bottom:10px;left:10px;z-index:999;background:rgba(0,0,0,.85);color:#fff;padding:10px 14px;border-radius:12px;font-size:11px;max-width:220px;backdrop-filter:blur(10px);transition:all .3s}
+#leg-header{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+#leg-header h3{font-size:13px;color:#64B5F6;margin:0}
+#btn-minimize{font-size:14px;color:#64B5F6;transition:transform .2s;user-select:none;padding:0 2px}
+#leg-body{margin-top:8px;max-height:45vh;overflow-y:auto}
+#legend.minimized #leg-body{display:none}
+#legend.minimized #btn-minimize{transform:rotate(-90deg)}
+#legend.minimized{padding:8px 12px;bottom:48px}
+#btn-toggle{width:100%;padding:6px;border:1px solid rgba(255,255,255,.2);border-radius:6px;background:transparent;color:#fff;font-size:10px;cursor:pointer;margin-bottom:8px}
+#btn-toggle:active{background:rgba(255,255,255,.1)}
+.leg-line{display:flex;align-items:center;gap:6px;padding:4px 0;cursor:pointer;transition:opacity .2s}
+.leg-line.off{opacity:.3}
+.leg-dot{width:24px;height:24px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff}
+.leg-name{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info{position:fixed;bottom:10px;left:10px;z-index:1000;background:rgba(0,0,0,.85);color:#fff;padding:8px 12px;border-radius:10px;font-size:11px;backdrop-filter:blur(10px)}
+.bus-icon{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.bus-num{border:2px solid #fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:18px;font-size:9px;font-weight:800;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);flex-shrink:0}
+.bus-dest{background:rgba(0,0,0,.75);color:#fff;font-size:9px;font-weight:600;padding:2px 5px;border-radius:4px;max-width:100px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.leaflet-popup-content{font-size:13px;line-height:1.5}
+.leaflet-popup-content b{color:#1565C0}
+#search-panel{position:fixed;top:88px;left:10px;z-index:1000;max-width:320px;width:calc(100% - 20px);backdrop-filter:blur(10px)}
+#search-bar{display:flex;gap:4px}
+#search-bar input{flex:1;padding:10px 12px;border:none;border-radius:10px;background:rgba(0,0,0,.8);color:#fff;font-size:14px;outline:none}
+#search-bar input::placeholder{color:rgba(255,255,255,.5)}
+#search-bar button{width:40px;border:none;border-radius:10px;background:rgba(0,0,0,.8);color:#64B5F6;cursor:pointer;font-size:18px}
+#search-bar button:active{background:rgba(0,0,0,.9)}
+#sug-list{background:rgba(0,0,0,.9);border-radius:0 0 10px 10px;max-height:200px;overflow-y:auto;display:none}
+#sug-list div{padding:10px 12px;font-size:12px;color:#fff;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.1)}
+#sug-list div:hover{background:rgba(255,255,255,.1)}
+#sug-list div small{color:rgba(255,255,255,.5)}
+.stop-card{background:rgba(255,255,255,.08);border-radius:10px;padding:12px;margin-bottom:8px}
+.stop-name{font-size:13px;font-weight:700;margin-bottom:6px}
+.stop-dist{font-size:11px;color:#64B5F6;margin-bottom:6px}
+.arrival{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.arrival:last-child{border:none}
+.arr-line{width:24px;height:24px;border-radius:6px;text-align:center;line-height:24px;font-size:10px;font-weight:800;color:#fff;flex-shrink:0}
+.arr-dest{flex:1;color:#ccc;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arr-time{font-weight:700;color:#fff;font-size:14px;white-space:nowrap}
+#mode-bar{position:fixed;top:10px;right:50px;z-index:1000;display:flex;gap:3px;backdrop-filter:blur(10px)}
+.mode-btn{width:36px;height:36px;padding:0;border:none;border-radius:10px;font-size:20px;cursor:pointer;background:rgba(0,0,0,.7);color:#fff;transition:all .15s;display:flex;align-items:center;justify-content:center}
+.mode-btn.on{background:#1565C0;color:#fff}
+.stop-label{background:rgba(21,101,192,.9)!important;border:none!important;color:#fff!important;font-size:10px!important;font-weight:600!important;padding:2px 6px!important;border-radius:4px!important}
+.stop-label::before{border-right-color:rgba(21,101,192,.9)!important}
+.bici-icon{width:24px;height:24px;border-radius:50%;text-align:center;line-height:24px;font-size:11px;font-weight:800;color:#fff;box-shadow:0 2px 4px rgba(0,0,0,.3);border:2px solid #fff}
+.playa-icon{width:30px;height:30px;border-radius:50%;text-align:center;line-height:28px;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.4);border:2px solid #fff}
+#mar-panel{position:fixed;bottom:10px;right:10px;z-index:999;background:rgba(0,0,0,.85);color:#fff;padding:14px 18px;border-radius:12px;font-size:13px;max-width:320px;width:calc(100vw - 20px);backdrop-filter:blur(10px);display:none}
+#mar-panel h3{font-size:15px;color:#38bdf8;margin:0 0 10px}
+.mar-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.mar-row:last-of-type{border:none}
+.mar-label{color:#94a3b8}
+.mar-val{font-weight:600;text-align:right}
+.taxi-icon{width:28px;height:28px;border-radius:8px;text-align:center;line-height:28px;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.4);background:#f59e0b;cursor:pointer}
+#taxi-panel{position:fixed;bottom:10px;right:10px;z-index:999;background:rgba(0,0,0,.85);color:#fff;padding:10px 14px;border-radius:12px;font-size:11px;max-width:260px;backdrop-filter:blur(10px);display:none}
+#taxi-panel h3{font-size:13px;color:#f59e0b;margin:0 0 8px}
+.taxi-phone{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.taxi-phone:last-child{border:none}
+.taxi-phone a{color:#f59e0b;text-decoration:none;font-weight:700;font-size:13px}
+.meteo-avg{text-align:center;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.1)}
+.meteo-avg-temp{font-size:28px;font-weight:800}
+.meteo-avg-label{font-size:10px;color:#aaa;margin-top:2px}
+#compare-bar{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:1001;background:rgba(0,0,0,.85);border-radius:12px;padding:8px 12px;backdrop-filter:blur(10px);display:none;align-items:center;gap:6px}
+#compare-bar select{padding:6px 8px;border-radius:8px;border:1px solid #555;background:#16213e;color:#e0e0e0;font-size:11px}
+#compare-bar button{padding:6px 12px;border:none;border-radius:8px;background:#F44336;color:#fff;font-size:11px;font-weight:600;cursor:pointer}
+.leaflet-sbs-range{position:absolute;top:50%;width:100%;z-index:999;-webkit-appearance:none;display:inline-block!important;vertical-align:middle;height:0;padding:0;margin:0;border:0;background:rgba(0,0,0,.25);cursor:pointer;pointer-events:none}
+.leaflet-sbs-divider{position:absolute;top:0;bottom:0;left:50%;margin-left:-2px;width:4px;background-color:#fff;pointer-events:none;z-index:999;box-shadow:0 0 6px rgba(0,0,0,.5)}
+.leaflet-sbs-range::-webkit-slider-thumb{-webkit-appearance:none;margin:0;padding:0;background:#fff;height:44px;width:44px;border-radius:22px;cursor:ew-resize;pointer-events:auto;border:1px solid #ddd;box-shadow:0 0 6px rgba(0,0,0,.3)}
+.leaflet-sbs-range::-moz-range-thumb{padding:0;background:#fff;height:44px;width:44px;border-radius:22px;cursor:ew-resize;pointer-events:auto;border:1px solid #ddd;box-shadow:0 0 6px rgba(0,0,0,.3)}
+.leaflet-sbs-range::-moz-range-track{opacity:0}
+.leaflet-sbs-range:focus{outline:none!important}
+.taxi-phone span{color:#ccc;font-size:11px;flex:1}
+.aire-icon{width:36px;height:36px;border-radius:10px;text-align:center;line-height:36px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);border:2px solid #fff}
+#aire-panel{position:fixed;bottom:10px;right:10px;z-index:999;background:rgba(0,0,0,.85);color:#fff;padding:10px 14px;border-radius:12px;font-size:11px;max-width:280px;max-height:50vh;overflow-y:auto;backdrop-filter:blur(10px);display:none}
+#aire-panel h3{font-size:13px;color:#4ade80;margin:0 0 8px}
+.aire-card{background:rgba(255,255,255,.08);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.aire-card:last-child{margin-bottom:0}
+.aire-station{font-size:12px;font-weight:700;margin-bottom:4px}
+.aire-row{display:flex;gap:8px;font-size:10px;color:#ccc;flex-wrap:wrap}
+.aire-qual{font-weight:700;font-size:11px}
+#search-tabs{display:flex;gap:4px;margin-bottom:4px}
+.tab-btn{flex:1;padding:7px;border:none;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;background:rgba(0,0,0,.6);color:rgba(255,255,255,.5);transition:all .15s}
+.tab-btn.on{background:rgba(0,0,0,.85);color:#64B5F6}
+#stop-dash{background:rgba(0,0,0,.92);color:#fff;border-radius:12px;padding:12px;margin-top:4px;max-height:50vh;overflow-y:auto;display:none;backdrop-filter:blur(10px)}
+#stop-dash .sd-title{font-size:13px;font-weight:700;color:#64B5F6;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+#stop-dash .sd-close{cursor:pointer;font-size:16px;color:#aaa}
+#stop-dash .sd-code{font-size:11px;color:#888;font-weight:400}
+#stop-dash .arrival{border-bottom:1px solid rgba(255,255,255,.08)}
+#stop-dash .arrival:last-child{border:none}
+.agenda-card{display:block;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:10px 12px;margin-bottom:8px;color:#fff;text-decoration:none;transition:background .1s}
+.agenda-card:active{background:rgba(255,255,255,.16)}
+.agenda-title{font-size:13px;font-weight:600;margin-bottom:5px;line-height:1.4}
+.agenda-meta{font-size:11px;color:#94a3b8;display:flex;gap:10px;flex-wrap:wrap}
+#agenda-days{display:flex;gap:6px;padding:10px 12px 4px;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+#agenda-days::-webkit-scrollbar{display:none}
+.day-tab{padding:6px 16px;border:none;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.08);color:rgba(255,255,255,.5);white-space:nowrap;flex-shrink:0;transition:all .15s}
+.day-tab.on{background:#1565C0;color:#fff}
+#near-panel{position:fixed;top:50px;left:10px;z-index:1001;max-width:320px;width:calc(100% - 20px);display:none}
+#near-bar{display:flex;gap:4px;background:rgba(0,0,0,.85);backdrop-filter:blur(10px);border-radius:12px;padding:6px}
+#near-inp{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#fff;padding:7px 10px;font-size:12px;outline:none}
+#near-inp::placeholder{color:rgba(255,255,255,.35)}
+#near-sug{background:rgba(20,20,30,.97);border-radius:10px;margin-top:4px;display:none;max-height:140px;overflow-y:auto}
+#near-sug div{padding:9px 12px;color:#e0e0e0;font-size:12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06)}
+#near-sug div:last-child{border:none}
+#near-results{background:rgba(0,0,0,.92);border-radius:12px;padding:6px 8px;margin-top:4px;display:none;backdrop-filter:blur(10px)}
+.near-card{padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
+.near-card:last-child{border:none}
+.near-name{font-size:12px;font-weight:700;color:#fff;margin-bottom:3px}
+.near-info{font-size:11px;color:#94a3b8;display:flex;gap:10px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="bus-tabs" style="position:fixed;top:50px;left:10px;z-index:1001;display:none">
+  <div style="display:flex;gap:4px">
+    <button class="tab-btn" id="tab-dir" onclick="setBusTab('dir')">Dirección</button>
+    <button class="tab-btn" id="tab-par" onclick="setBusTab('par')">Paradas</button>
+    <button class="tab-btn" id="tab-lin" onclick="setBusTab('lin')">Líneas</button>
+  </div>
+</div>
+<div id="meteo-tabs" style="position:fixed;top:50px;left:10px;z-index:1001;display:none">
+  <div style="display:flex;gap:4px">
+    <button class="tab-btn" id="tab-meteo-tiempo" onclick="setMeteoTab('tiempo')">Tiempo</button>
+    <button class="tab-btn" id="tab-meteo-aire" onclick="setMeteoTab('aire')">Aire</button>
+  </div>
+</div>
+<div id="search-panel" style="display:none">
+  <div id="search-bar">
+    <input id="inp-search" type="text" placeholder="Buscar dirección en Gijón..." autocomplete="off">
+    <button id="btn-gps" onclick="gpsSearch()" title="Mi ubicación">&#9737;</button>
+  </div>
+  <div id="sug-list"></div>
+  <div id="stop-dash">
+    <div class="sd-title"><span id="sd-label"></span><span class="sd-close" onclick="closeStopDash()">✕</span></div>
+    <div id="sd-stops"></div>
+  </div>
+</div>
+<div id="mode-bar">
+  <button class="mode-btn on" id="mode-bus" onclick="setMode('bus')" title="EMTUSA">🚌</button>
+  <button class="mode-btn" id="mode-bici" onclick="setMode('bici')" title="Bicicletas">🚲</button>
+  <button class="mode-btn" id="mode-taxi" onclick="setMode('taxi')" title="Taxi">🚕</button>
+  <button class="mode-btn" id="mode-meteo" onclick="setMode('meteo')" title="Meteo">⛅</button>
+  <button class="mode-btn" id="mode-playas" onclick="setMode('playas')" title="Playas">🌊</button>
+  <button class="mode-btn" id="mode-agenda" onclick="window.open('https://agendagijon.com','_blank')" title="Agenda">📅</button>
+</div>
+<div id="compare-bar" style="display:none">
+  <select id="cmp-left"><option value="carto">Callejero</option><option value="pnoa">PNOA Actual</option><option value="mtn">MTN25</option><option value="pnoa20">PNOA 2020</option><option value="pnoa17">PNOA 2017</option><option value="pnoa14">PNOA 2014</option><option value="pnoa11">PNOA 2011</option><option value="pnoa09">PNOA 2009</option><option value="ams">Vuelo 1956</option></select>
+  <select id="cmp-right"><option value="carto">Callejero</option><option value="pnoa" selected>PNOA Actual</option><option value="mtn">MTN25</option><option value="pnoa20">PNOA 2020</option><option value="pnoa17">PNOA 2017</option><option value="pnoa14">PNOA 2014</option><option value="pnoa11">PNOA 2011</option><option value="pnoa09">PNOA 2009</option><option value="ams">Vuelo 1956</option></select>
+  <button onclick="toggleCompare()">Cerrar</button>
+</div>
+<div id="status"></div>
+<div id="pbar"><div id="pbar-fill"></div></div>
+<div id="legend" style="display:none"><div id="leg-header" onclick="toggleLegend()"><h3>Líneas EMTUSA</h3><span id="btn-minimize">▾</span></div><div id="leg-body"><button id="btn-toggle" onclick="toggleAll(event)">Mostrar todas</button><div id="leg-list"></div></div></div>
+<button id="btn-geolocate" onclick="geolocalizarCalle()" style="position:fixed;top:140px;right:10px;z-index:999;width:36px;height:36px;border:none;border-radius:50%;background:rgba(0,0,0,.7);color:#64B5F6;cursor:pointer;font-size:20px;box-shadow:0 2px 6px rgba(0,0,0,.3)">&#9737;</button>
+<button id="btn-compare" onclick="toggleCompare()" title="Comparar cartografía" style="position:fixed;top:182px;right:10px;z-index:999;width:36px;height:36px;border:none;border-radius:10px;background:rgba(0,0,0,.7);color:#64B5F6;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;padding:0">
+  <svg width="18" height="16" viewBox="0 0 18 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0.5" y="0.5" width="7" height="15" rx="1.5" fill="#64B5F6" fill-opacity=".75"/>
+    <rect x="10.5" y="0.5" width="7" height="15" rx="1.5" fill="#64B5F6" fill-opacity=".75"/>
+    <line x1="9" y1="0" x2="9" y2="16" stroke="#64B5F6" stroke-width="1.5"/>
+    <path d="M6.5 8L4 5.5M6.5 8L4 10.5" stroke="#64B5F6" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M11.5 8L14 5.5M11.5 8L14 10.5" stroke="#64B5F6" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</button>
+<div id="aire-panel">
+  <h3>Calidad del Aire</h3>
+  <div id="aire-stops"></div>
+</div>
+<div id="mar-panel">
+  <h3>🌊 Mar Cantábrico</h3>
+  <div id="mar-content"><span style="color:#94a3b8">Cargando...</span></div>
+  <div style="margin-top:8px;text-align:right"><a href="https://datoasturias.com/mar-cantabrico" target="_blank" style="color:#38bdf8;font-size:10px">datoasturias.com →</a></div>
+</div>
+<div id="taxi-panel">
+  <h3>Teléfonos Taxi Gijón</h3>
+  <div class="taxi-phone"><span>Radio Taxi Gijón</span><a href="tel:985141111">985 14 11 11</a></div>
+  <div class="taxi-phone"><span>Taxi Gijón (Los Amarillos)</span><a href="tel:985346666">985 34 66 66</a></div>
+  <div class="taxi-phone"><span>Taxis Gijón (Los Verdes)</span><a href="tel:985164444">985 16 44 44</a></div>
+  <div class="taxi-phone"><span>Fed. Asturiana Sindical del Taxi</span><a href="tel:985164434">985 16 44 34</a></div>
+  <div class="taxi-phone"><span>MoviTaxi</span><a href="tel:900649145">900 649 145</a></div>
+</div>
+<div id="agenda-panel" style="position:fixed;top:48px;left:0;right:0;bottom:0;z-index:999;background:rgba(0,0,0,.93);backdrop-filter:blur(12px);display:none;flex-direction:column">
+  <div style="padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center;flex-shrink:0;gap:8px">
+    <span style="font-size:14px;font-weight:700;color:#64B5F6">📅 Agenda Gijón</span>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button onclick="agendaDayData={};loadAgenda()" style="background:rgba(255,255,255,.08);border:none;color:#ccc;font-size:11px;cursor:pointer;padding:5px 10px;border-radius:8px">↺</button>
+      <button onclick="document.getElementById('agenda-panel').style.display='none';document.getElementById('mode-agenda').classList.remove('on')" style="background:rgba(255,255,255,.08);border:none;color:#ccc;font-size:16px;cursor:pointer;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;line-height:1">✕</button>
+    </div>
+  </div>
+  <div id="agenda-days"></div>
+  <div id="agenda-content" style="flex:1;overflow-y:auto;padding:10px 12px 24px;-webkit-overflow-scrolling:touch"></div>
+</div>
+<div id="near-panel">
+  <div id="near-bar">
+    <input id="near-inp" type="text" placeholder="Dirección o lugar..." autocomplete="off">
+    <button onclick="nearGps()" title="Mi ubicación" style="width:34px;height:34px;flex-shrink:0;border:none;border-radius:8px;background:rgba(255,255,255,.1);color:#64B5F6;font-size:18px;cursor:pointer">⊕</button>
+  </div>
+  <div id="near-sug"></div>
+  <div id="near-results"></div>
+</div>
+<div id="info"></div>
+
+<script>
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+const API="https://emtusasiri.pub.gijon.es/emtusasiri";
+const OSRM="https://router.project-osrm.org/route/v1/driving";
+const LINE_TRAYECTOS={1:[1,2],2:[14,13],4:[9,10,18,19],10:[5,6],15:[11,12],18:[13,14],20:[5,6],41:[1,2],42:[1,2],43:[1,2],44:[4,5],45:[1,2],46:[2,4]};
+let TOKEN=null,lineas={},routeLayers={},busLayer=null,hiddenLines=new Set(),loadedRoutes=new Set();
+
+const map=L.map("map",{zoomControl:false}).setView([43.5322,-5.6611],13);
+L.control.zoom({position:"topright"}).addTo(map);
+const baseCarto=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{attribution:'&copy; CARTO',maxZoom:19}).addTo(map);
+const basePNOA=L.tileLayer("https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&format=image/jpeg&TileMatrix={z}&TileRow={y}&TileCol={x}",{attribution:'PNOA &copy; IGN',maxZoom:19});
+const baseMTN=L.tileLayer.wms("https://www.ign.es/wms-inspire/mapa-raster?",{layers:"mtn_rasterizado",format:"image/png",transparent:false,attribution:'MTN &copy; IGN',maxZoom:19});
+const baseAMS=L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"AMS_1956-1957",format:"image/png",transparent:false,attribution:'Vuelo 1956 &copy; IGN',maxZoom:19});
+const basePNOA09=L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2009",format:"image/png",transparent:false,attribution:'PNOA 2009 &copy; IGN',maxZoom:19});
+const basePNOA11=L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2011",format:"image/png",transparent:false,attribution:'PNOA 2011 &copy; IGN',maxZoom:19});
+const basePNOA14=L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2014",format:"image/png",transparent:false,attribution:'PNOA 2014 &copy; IGN',maxZoom:19});
+const basePNOA17=L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2017",format:"image/png",transparent:false,attribution:'PNOA 2017 &copy; IGN',maxZoom:19});
+const basePNOA20=L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2020",format:"image/png",transparent:false,attribution:'PNOA 2020 &copy; IGN',maxZoom:19});
+L.control.layers({"Callejero":baseCarto,"PNOA Actualidad":basePNOA,"MTN25":baseMTN,"PNOA 2020":basePNOA20,"PNOA 2017":basePNOA17,"PNOA 2014":basePNOA14,"PNOA 2011":basePNOA11,"PNOA 2009":basePNOA09,"Vuelo Americano 1956":baseAMS},{},{position:"topright"}).addTo(map);
+
+// --- Side-by-side plugin (inlined from leaflet-side-by-side) ---
+(function(){
+  function getRangeEvent(r){return 'oninput' in r?'input':'change'}
+  var mapDrag,mapTap;
+  function cancelDrag(){mapDrag=this._map.dragging.enabled();mapTap=this._map.tap&&this._map.tap.enabled();this._map.dragging.disable();this._map.tap&&this._map.tap.disable()}
+  function uncancelDrag(e){this._refocusOnMap(e);if(mapDrag)this._map.dragging.enable();if(mapTap)this._map.tap.enable()}
+  function asArray(a){return a===undefined?[]:Array.isArray(a)?a:[a]}
+  L.Control.SideBySide=L.Control.extend({
+    options:{thumbSize:42,padding:0},
+    initialize:function(l,r,o){this.setLeftLayers(l);this.setRightLayers(r);L.setOptions(this,o)},
+    getPosition:function(){var v=this._range.value,o=(0.5-v)*(2*this.options.padding+this.options.thumbSize);return this._map.getSize().x*v+o},
+    setPosition:function(){},
+    includes:L.Evented.prototype,
+    addTo:function(map){this.remove();this._map=map;var c=this._container=L.DomUtil.create('div','leaflet-sbs',map._controlContainer);
+      this._divider=L.DomUtil.create('div','leaflet-sbs-divider',c);var r=this._range=L.DomUtil.create('input','leaflet-sbs-range',c);
+      r.type='range';r.min=0;r.max=1;r.step='any';r.value=0.5;r.style.paddingLeft=r.style.paddingRight=this.options.padding+'px';
+      this._addEvents();this._updateLayers();return this},
+    remove:function(){if(!this._map)return this;if(this._leftLayer)this._leftLayer.getContainer().style.clip='';
+      if(this._rightLayer)this._rightLayer.getContainer().style.clip='';this._removeEvents();L.DomUtil.remove(this._container);this._map=null;return this},
+    setLeftLayers:function(l){this._leftLayers=asArray(l);this._updateLayers();return this},
+    setRightLayers:function(r){this._rightLayers=asArray(r);this._updateLayers();return this},
+    _updateClip:function(){var m=this._map,nw=m.containerPointToLayerPoint([0,0]),se=m.containerPointToLayerPoint(m.getSize()),cx=nw.x+this.getPosition(),dx=this.getPosition();
+      this._divider.style.left=dx+'px';
+      var cl='rect('+[nw.y,cx,se.y,nw.x].join('px,')+'px)',cr='rect('+[nw.y,se.x,se.y,cx].join('px,')+'px)';
+      if(this._leftLayer)this._leftLayer.getContainer().style.clip=cl;if(this._rightLayer)this._rightLayer.getContainer().style.clip=cr},
+    _updateLayers:function(){if(!this._map)return;var pl=this._leftLayer,pr=this._rightLayer;this._leftLayer=this._rightLayer=null;
+      this._leftLayers.forEach(function(l){if(this._map.hasLayer(l))this._leftLayer=l},this);
+      this._rightLayers.forEach(function(l){if(this._map.hasLayer(l))this._rightLayer=l},this);this._updateClip()},
+    _addEvents:function(){var r=this._range,m=this._map;if(!m||!r)return;m.on('move',this._updateClip,this);m.on('layeradd layerremove',this._updateLayers,this);
+      L.DomEvent.on(r,getRangeEvent(r),this._updateClip,this);L.DomEvent.on(r,'touchstart',cancelDrag,this);L.DomEvent.on(r,'touchend',uncancelDrag,this);
+      L.DomEvent.on(r,'mousedown',cancelDrag,this);L.DomEvent.on(r,'mouseup',uncancelDrag,this)},
+    _removeEvents:function(){var r=this._range,m=this._map;if(r){L.DomEvent.off(r,getRangeEvent(r),this._updateClip,this);L.DomEvent.off(r,'touchstart',cancelDrag,this);
+      L.DomEvent.off(r,'touchend',uncancelDrag,this);L.DomEvent.off(r,'mousedown',cancelDrag,this);L.DomEvent.off(r,'mouseup',uncancelDrag,this)}
+      if(m){m.off('layeradd layerremove',this._updateLayers,this);m.off('move',this._updateClip,this)}}
+  });
+  L.control.sideBySide=function(l,r,o){return new L.Control.SideBySide(l,r,o)};
+})();
+
+// --- Comparar ---
+let compareActive=false,sbsControl=null,cmpLeftLayer=null,cmpRightLayer=null;
+const cmpLayers={
+  carto:()=>L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19}),
+  pnoa:()=>L.tileLayer("https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&format=image/jpeg&TileMatrix={z}&TileRow={y}&TileCol={x}",{maxZoom:19}),
+  mtn:()=>L.tileLayer.wms("https://www.ign.es/wms-inspire/mapa-raster?",{layers:"mtn_rasterizado",format:"image/png",transparent:false,maxZoom:19}),
+  pnoa20:()=>L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2020",format:"image/png",transparent:false,maxZoom:19}),
+  pnoa17:()=>L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2017",format:"image/png",transparent:false,maxZoom:19}),
+  pnoa14:()=>L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2014",format:"image/png",transparent:false,maxZoom:19}),
+  pnoa11:()=>L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2011",format:"image/png",transparent:false,maxZoom:19}),
+  pnoa09:()=>L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2009",format:"image/png",transparent:false,maxZoom:19}),
+  ams:()=>L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"AMS_1956-1957",format:"image/png",transparent:false,maxZoom:19})
+};
+
+function applyCompare(){
+  if(sbsControl){sbsControl.remove();sbsControl=null}
+  if(cmpLeftLayer){map.removeLayer(cmpLeftLayer);cmpLeftLayer=null}
+  if(cmpRightLayer){map.removeLayer(cmpRightLayer);cmpRightLayer=null}
+  cmpLeftLayer=cmpLayers[document.getElementById("cmp-left").value]().addTo(map);
+  cmpRightLayer=cmpLayers[document.getElementById("cmp-right").value]().addTo(map);
+  sbsControl=L.control.sideBySide(cmpLeftLayer,cmpRightLayer).addTo(map);
+}
+
+function cleanAllLayers(){
+  if(busLayer&&map.hasLayer(busLayer))map.removeLayer(busLayer);
+  Object.values(routeLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+  if(biciLayer&&map.hasLayer(biciLayer))map.removeLayer(biciLayer);
+  if(taxiLayer&&map.hasLayer(taxiLayer))map.removeLayer(taxiLayer);
+  if(aireLayer&&map.hasLayer(aireLayer))map.removeLayer(aireLayer);
+  if(aireTempLayer&&map.hasLayer(aireTempLayer))map.removeLayer(aireTempLayer);
+  if(meteoLayer&&map.hasLayer(meteoLayer))map.removeLayer(meteoLayer);
+  if(aemetLayer&&map.hasLayer(aemetLayer))map.removeLayer(aemetLayer);
+  if(playasLayer&&map.hasLayer(playasLayer))map.removeLayer(playasLayer);
+  if(stopsLayer&&map.hasLayer(stopsLayer))map.removeLayer(stopsLayer);
+  nearbyMarkers.clearLayers();closeStopDash();
+  document.getElementById("bus-tabs").style.display="none";
+  document.getElementById("meteo-tabs").style.display="none";
+  document.getElementById("legend").style.display="none";
+  document.getElementById("search-panel").style.display="none";
+  document.getElementById("taxi-panel").style.display="none";
+  document.getElementById("aire-panel").style.display="none";
+  document.getElementById("mar-panel").style.display="none";
+  if(biciTimer){clearInterval(biciTimer);biciTimer=null}
+}
+
+function toggleCompare(){
+  if(!compareActive){
+    cleanAllLayers();
+    ["mode-bus","mode-bici","mode-taxi","mode-meteo","mode-playas","mode-agenda"].forEach(id=>document.getElementById(id).classList.remove("on"));
+    document.getElementById("agenda-panel").style.display="none";
+    document.getElementById("near-panel").style.display="none";
+  }
+  compareActive=!compareActive;
+  document.getElementById("btn-compare").style.background=compareActive?"#1565C0":"rgba(0,0,0,.7)";
+  document.getElementById("compare-bar").style.display=compareActive?"flex":"none";
+  if(compareActive){
+    [baseCarto,basePNOA,baseMTN,baseAMS,basePNOA09,basePNOA11,basePNOA14,basePNOA17,basePNOA20].forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+    applyCompare();
+    document.getElementById("cmp-left").onchange=applyCompare;
+    document.getElementById("cmp-right").onchange=applyCompare;
+  }else{
+    if(sbsControl){sbsControl.remove();sbsControl=null}
+    if(cmpLeftLayer){map.removeLayer(cmpLeftLayer);cmpLeftLayer=null}
+    if(cmpRightLayer){map.removeLayer(cmpRightLayer);cmpRightLayer=null}
+    baseCarto.addTo(map);
+  }
+}
+
+function showStatus(m){const e=document.getElementById("status");e.textContent=m;e.style.display=m?"block":"none"}
+function showProg(pct){const b=document.getElementById("pbar");b.style.display=pct>=0?"block":"none";document.getElementById("pbar-fill").style.width=Math.min(pct,100)+"%"}
+function hideProg(){document.getElementById("pbar").style.display="none"}
+
+async function auth(){
+  const r=await fetch(`${API}/login?grant_type=password&username=info@vitesia.com&password=vitesia130`,{
+    method:"POST",headers:{"Authorization":"Basic YXBpOmFwaQ==","Accept":"application/json"}});
+  TOKEN=(await r.json()).access_token;
+}
+
+async function apiFetch(p){
+  const r=await fetch(`${API}/${p}`,{headers:{"Authorization":`Bearer ${TOKEN}`}});
+  if(!r.ok)throw new Error(r.status);
+  const buf=await r.arrayBuffer();
+  let txt;
+  try{txt=new TextDecoder("utf-8",{fatal:true}).decode(buf)}
+  catch{txt=new TextDecoder("iso-8859-1").decode(buf)}
+  return JSON.parse(txt);
+}
+
+function hc(h){return h?"#"+h.replace(/^#/,""):"#888"}
+
+async function loadLineas(){
+  const d=await apiFetch("lineas/lineas");
+  const raw=d.lineas||d;
+  Object.keys(raw).forEach(k=>{
+    const l=raw[k];if(!l||!l.codigo)return;
+    const id=l.idlinea||parseInt(k);
+    lineas[id]={id,codigo:l.codigo,color:hc(l.colorhex),desc:l.descripcion?.trim()};
+  });
+}
+
+async function getRouteGeometry(stops){
+  if(stops.length<2)return stops;
+  const coords=stops.map(s=>s[1]+","+s[0]).join(";");
+  try{
+    const r=await fetch(`${OSRM}/${coords}?overview=full&geometries=geojson&steps=false`);
+    if(!r.ok)return stops;
+    const d=await r.json();
+    if(d.code==="Ok"&&d.routes?.[0]?.geometry?.coordinates){
+      return d.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+    }
+  }catch{}
+  return stops;
+}
+
+async function loadAllTrayectos(idlinea){
+  const tids=LINE_TRAYECTOS[idlinea]||[1,2];
+  const results=await Promise.all(tids.map(async tid=>{
+    try{
+      const d=await apiFetch(`trayectos/trayectos/${idlinea}/${tid}`);
+      if(d.paradas&&d.paradas.length>2)
+        return{stops:d.paradas.map(p=>[parseFloat(p.latitud),parseFloat(p.longitud)]),desc:d.descripcion,destino:d.destino};
+    }catch{}
+    return null;
+  }));
+  return results.filter(Boolean);
+}
+
+async function loadRouteForLine(id,line){
+  if(loadedRoutes.has(id))return;
+  loadedRoutes.add(id);
+  showStatus(`Cargando L${line.codigo}...`);
+  showProg(5);
+  const trayectos=await loadAllTrayectos(id);
+  if(!trayectos.length){showStatus("");hideProg();return}
+  showProg(20);
+  showStatus(`L${line.codigo}: calculando rutas...`);
+  showProg(30);
+  const geometries=await Promise.all(trayectos.map(t=>getRouteGeometry(t.stops)));
+  showProg(85);
+  const group=L.layerGroup().addTo(map);
+  const drawnStops=new Set();
+  trayectos.forEach((tray,i)=>{
+    L.polyline(geometries[i],{color:line.color,weight:4,opacity:0.7}).addTo(group).bindPopup(`<b>L${line.codigo}</b> → ${tray.destino||""}<br><small>${tray.desc||""}</small>`);
+    tray.stops.forEach(s=>{
+      const key=s[0].toFixed(5)+","+s[1].toFixed(5);
+      if(!drawnStops.has(key)){drawnStops.add(key);L.circleMarker(s,{radius:3,fillColor:"#fff",color:line.color,weight:2,fillOpacity:1}).addTo(group)}
+    });
+  });
+  routeLayers[id]=group;
+  showProg(100);
+  showStatus("");
+  setTimeout(hideProg,400);
+}
+
+function buildLegend(){
+  const legList=document.getElementById("leg-list");
+  const entries=Object.entries(lineas).sort((a,b)=>{
+    const na=parseInt(a[1].codigo)||99,nb=parseInt(b[1].codigo)||99;return na-nb;
+  });
+  for(const[id,line]of entries){
+    hiddenLines.add(parseInt(id));
+    const div=document.createElement("div");
+    div.className="leg-line off";
+    div.dataset.lineId=id;
+    div.innerHTML=`<div class="leg-dot" style="background:${line.color}">${line.codigo}</div><span class="leg-name">${line.desc?.split("-").slice(0,2).join("-").trim()||""}</span>`;
+    div.addEventListener("click",async()=>{
+      const loaded=loadedRoutes.has(id);
+      if(!loaded){
+        await loadRouteForLine(id,line);
+        if(!routeLayers[id])return;
+        hiddenLines.delete(parseInt(id));
+        div.classList.remove("off");
+      }else{
+        const vis=map.hasLayer(routeLayers[id]);
+        if(vis){map.removeLayer(routeLayers[id]);div.classList.add("off");hiddenLines.add(parseInt(id))}
+        else{routeLayers[id].addTo(map);div.classList.remove("off");hiddenLines.delete(parseInt(id))}
+      }
+      loadBuses();
+    });
+    legList.appendChild(div);
+  }
+}
+
+function busIcon(color,code,destino){
+  const dest=destino?destino.split(" ").slice(0,2).join(" "):"";
+  return L.divIcon({html:`<div class="bus-icon"><div class="bus-num" style="background:${color}">${code}</div>${dest?`<div class="bus-dest">${dest}</div>`:""}</div>`,className:"",iconSize:[130,22],iconAnchor:[11,11]});
+}
+
+async function loadBuses(){
+  try{
+    const d=await apiFetch("autobuses/coordenadas");
+    const buses=Object.values(d).filter(b=>b&&b.latitud&&b.idlinea&&!hiddenLines.has(b.idlinea));
+    if(busLayer)busLayer.clearLayers();else{busLayer=L.layerGroup().addTo(map)}
+    buses.forEach(b=>{
+      const line=Object.values(lineas).find(l=>l.id===b.idlinea);
+      const color=line?line.color:"#888";
+      L.marker([b.latitud,b.longitud],{icon:busIcon(color,b.codigo||"?",b.destino),zIndexOffset:1000})
+        .addTo(busLayer)
+        .bindPopup(`<b>Bus ${b.numBus}</b><br>Línea ${b.codigo} — ${b.nombreLinea||""}<br>${b.origen} → ${b.destino}`);
+    });
+    document.getElementById("info").textContent=`${buses.length} buses en circulación · Actualizado ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}`;
+  }catch(e){document.getElementById("info").textContent="Error: "+e.message}
+}
+
+function toggleLegend(){document.getElementById("legend").classList.toggle("minimized")}
+
+let allVisible=false;
+async function toggleAll(e){if(e)e.stopPropagation();
+  allVisible=!allVisible;
+  document.getElementById("btn-toggle").textContent=allVisible?"Ocultar todas":"Mostrar todas";
+  for(const div of document.querySelectorAll(".leg-line")){
+    const id=div.dataset.lineId;if(!id)continue;
+    if(allVisible){
+      if(!loadedRoutes.has(id))await loadRouteForLine(id,lineas[id]);
+      if(routeLayers[id]){routeLayers[id].addTo(map);div.classList.remove("off");hiddenLines.delete(parseInt(id))}
+    }else{
+      if(routeLayers[id])map.removeLayer(routeLayers[id]);
+      div.classList.add("off");hiddenLines.add(parseInt(id));
+    }
+  }
+  loadBuses();
+}
+
+// --- Geolocalización ---
+let calleMarker=null;
+
+function geolocalizarCalle(){
+  if(!navigator.geolocation){alert("Geolocalización no disponible");return}
+  showStatus("Obteniendo ubicación...");
+  navigator.geolocation.getCurrentPosition(p=>{
+    showStatus("");
+    const lat=p.coords.latitude,lon=p.coords.longitude;
+    if(calleMarker)map.removeLayer(calleMarker);
+    calleMarker=L.marker([lat,lon],{zIndexOffset:2000}).addTo(map).bindPopup("<b>Tu ubicación</b>").openPopup();
+    map.setView([lat,lon],17);
+  },e=>{showStatus("");alert("Error GPS: "+e.message)},{enableHighAccuracy:true,timeout:10000});
+}
+
+// --- Taxi ---
+const TAXI_STOPS=[
+{name:"Cuatro Caminos",lat:43.5408595,lon:-5.6930647},
+{name:"Campo Sagrado",lat:43.5352699,lon:-5.6584051},
+{name:"Cortijo",lat:43.5387338,lon:-5.6862491},
+{name:"Álvarez Garaya",lat:43.5411551,lon:-5.6653931},
+{name:"Severo Ochoa",lat:43.5304696,lon:-5.6713679},
+{name:"El Coto",lat:43.5327767,lon:-5.6486156},
+{name:"ALSA",lat:43.5388584,lon:-5.6667407},
+{name:"Los Campos",lat:43.5379646,lon:-5.6526478},
+{name:"Milagrosa",lat:43.5310388,lon:-5.6663756},
+{name:"Estación de Tren",lat:43.5374674,lon:-5.6753950},
+{name:"Hurlé",lat:43.5382628,lon:-5.6476384},
+{name:"San Esteban",lat:43.5426696,lon:-5.6661898},
+{name:"San Miguel",lat:43.5397403,lon:-5.6573322},
+{name:"Instituto",lat:43.5415848,lon:-5.6614964},
+{name:"Fátima",lat:43.5403482,lon:-5.7008511},
+{name:"El Llano",lat:43.5243755,lon:-5.6683865},
+{name:"Hipercor",lat:43.5249581,lon:-5.6787642},
+{name:"Prendes Pando",lat:43.5369480,lon:-5.6660573},
+{name:"Goya",lat:43.5370452,lon:-5.6603509},
+{name:"Viesques",lat:43.5283948,lon:-5.6436662},
+{name:"Cabueñes",lat:43.5249721,lon:-5.6073102},
+{name:"Seis de Agosto",lat:43.5392211,lon:-5.6630054},
+{name:"Nuevo Roces",lat:43.5100128,lon:-5.6718457},
+{name:"Pumarín",lat:43.5262553,lon:-5.6713901},
+{name:"Alcampo",lat:43.5105740,lon:-5.6925292},
+{name:"El Molinón",lat:43.5371882,lon:-5.6373587},
+{name:"Feria de Muestras",lat:43.5377996,lon:-5.6383995},
+{name:"Somió",lat:43.5339807,lon:-5.6206246},
+{name:"Ambulatorio Pumarín",lat:43.5291520,lon:-5.6788533},
+{name:"Carrefour",lat:43.5367558,lon:-5.6947814},
+{name:"Hospital de Jove",lat:43.5504234,lon:-5.7014791}
+];
+let taxiLayer=null;
+
+function loadTaxi(){
+  if(taxiLayer)taxiLayer.clearLayers();else taxiLayer=L.layerGroup();
+  if(currentMode==="taxi")taxiLayer.addTo(map);
+  TAXI_STOPS.forEach(s=>{
+    const icon=L.divIcon({html:'<div class="taxi-icon">🚕</div>',className:"",iconSize:[28,28],iconAnchor:[14,14]});
+    L.marker([s.lat,s.lon],{icon}).addTo(taxiLayer)
+      .bindPopup(`<b>Parada de Taxi</b><br>${s.name}<br><a href="tel:985141111" style="color:#1565C0">☎ 985 14 11 11</a>`);
+  });
+  document.getElementById("info").textContent=`${TAXI_STOPS.length} paradas de taxi · Radio Taxi: 985 14 11 11`;
+}
+
+// --- Tiempo (Weather Underground) ---
+const WU_KEY="e1f10a1e78da46f5b10a1e78da96f525";
+const WU_NEAR="https://api.weather.com/v3/location/near?geocode=43.5322,-5.6611&product=pws&format=json&apiKey="+WU_KEY;
+const WU_OBS="https://api.weather.com/v2/pws/observations/current?format=json&units=m&numericPrecision=decimal&apiKey="+WU_KEY+"&stationId=";
+let meteoLayer=null,aireTempLayer=null,aemetLayer=null;
+
+function tempColor(t){
+  if(t==null)return"#888";
+  if(t<=0)return"#1565C0";if(t<=5)return"#1E88E5";if(t<=10)return"#42A5F5";
+  if(t<=15)return"#26A69A";if(t<=20)return"#66BB6A";if(t<=25)return"#FDD835";
+  if(t<=30)return"#FFA726";if(t<=35)return"#EF5350";return"#B71C1C";
+}
+
+async function loadMeteo(){
+  try{
+    showStatus("Cargando estaciones meteorológicas...");
+    const nr=await fetch(WU_NEAR);if(!nr.ok)throw new Error(nr.status);
+    const nd=await nr.json();
+    const loc=nd.location;
+    if(!loc||!loc.stationId)throw new Error("Sin estaciones");
+    const ids=loc.stationId.slice(0,15);
+
+    const obsAll=await Promise.all(ids.map(async id=>{
+      try{
+        const r=await fetch(WU_OBS+id);if(!r.ok)return null;
+        const d=await r.json();
+        const o=d.observations?.[0];if(!o)return null;
+        return{id,name:o.neighborhood||id,lat:o.lat,lon:o.lon,temp:o.metric?.temp,humidity:o.humidity,
+          wind:o.metric?.windSpeed,gust:o.metric?.windGust,winddir:o.winddir,pressure:o.metric?.pressure,
+          precip:o.metric?.precipTotal,heatIndex:o.metric?.heatIndex,dewpt:o.metric?.dewpt,
+          time:o.obsTimeLocal?.split(" ")[1]?.slice(0,5)||""};
+      }catch{return null}
+    }));
+    const obs=obsAll.filter(Boolean);
+
+    if(meteoLayer)meteoLayer.clearLayers();else meteoLayer=L.layerGroup();
+    if(currentMode==="meteo")meteoLayer.addTo(map);
+
+    obs.forEach(s=>{
+      const col=tempColor(s.temp);
+      const icon=L.divIcon({html:`<div class="aire-icon" style="background:${col}">${s.temp!=null?Math.round(s.temp):"--"}°</div>`,className:"",iconSize:[36,36],iconAnchor:[18,18]});
+      L.marker([s.lat,s.lon],{icon}).addTo(meteoLayer).bindPopup(
+        `<b>${s.name}</b><br><small>${s.id} · ${s.time}</small><br>`+
+        `Temp: <b>${s.temp}°C</b> · Sensación: ${s.heatIndex}°C<br>`+
+        `Humedad: ${s.humidity}% · Rocío: ${s.dewpt}°C<br>`+
+        `Viento: ${s.wind} km/h (racha ${s.gust}) · Dir: ${s.winddir}°<br>`+
+        `Presión: ${s.pressure} hPa · Precip: ${s.precip} mm`
+      );
+    });
+
+    const temps=obs.map(s=>s.temp).filter(t=>t!=null);
+    const avgTemp=temps.length?temps.reduce((a,b)=>a+b,0)/temps.length:null;
+    const avgCol=tempColor(avgTemp);
+    const hums=obs.map(s=>s.humidity).filter(h=>h!=null);
+    const avgHum=hums.length?hums.reduce((a,b)=>a+b,0)/hums.length:null;
+    const winds=obs.map(s=>s.wind).filter(w=>w!=null);
+    const avgWind=winds.length?winds.reduce((a,b)=>a+b,0)/winds.length:null;
+    const totalPrecip=obs.reduce((a,s)=>Math.max(a,s.precip||0),0);
+
+    let html=`<div class="meteo-avg"><div class="meteo-avg-temp" style="color:${avgCol}">${avgTemp!=null?avgTemp.toFixed(1):"--"}°C</div>`;
+    html+=`<div class="meteo-avg-label">${obs.length} estaciones · 💧 ${avgHum!=null?avgHum.toFixed(0):"--"}%<br>💨 ${avgWind!=null?avgWind.toFixed(0):"--"} km/h · 🌧 ${totalPrecip.toFixed(1)} mm</div></div>`;
+
+    obs.sort((a,b)=>(b.temp||0)-(a.temp||0));
+    obs.forEach(s=>{
+      const col=tempColor(s.temp);
+      const windArrow=s.winddir!=null?["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"][Math.round(s.winddir/22.5)%16]:"--";
+      html+=`<div class="meteo-card"><div class="meteo-card-head"><div class="meteo-name">${s.name}</div><div class="meteo-temp" style="color:${col}">${s.temp!=null?s.temp.toFixed(1):"--"}°</div></div>`;
+      html+=`<div class="meteo-details">💧 ${s.humidity||"--"}% · 💨 ${s.wind||"--"} km/h ${windArrow} · 🌧 ${s.precip||0} mm · ${s.time}</div></div>`;
+    });
+
+    document.getElementById("info").textContent=`${obs.length} estaciones · ${avgTemp!=null?avgTemp.toFixed(1):"--"}°C · ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}`;
+    showStatus("");
+  }catch(e){showStatus("");document.getElementById("info").textContent="Error meteo: "+e.message}
+}
+
+// --- Calidad del Aire ---
+const AIRE_URL="https://opendata.gijon.es/descargar.php?id=1&tipo=CSV";
+let aireLayer=null;
+
+function parseAireCSV(text){
+  const lines=text.trim().split("\n");
+  return lines.slice(1).map(line=>{
+    const vals=[];let cur="",inQ=false;
+    for(const ch of line){if(ch==='"')inQ=!inQ;else if(ch===","&&!inQ){vals.push(cur.trim());cur=""}else cur+=ch}
+    vals.push(cur.trim());
+    return{id:vals[0],name:vals[1],lat:parseFloat(vals[2]),lon:parseFloat(vals[3]),fecha:vals[4],hora:parseInt(vals[5]),
+      SO2:parseFloat(vals[6]),NO:parseFloat(vals[7]),NO2:parseFloat(vals[8]),CO:parseFloat(vals[9]),
+      PM10:parseFloat(vals[10]),O3:parseFloat(vals[11]),dd:parseFloat(vals[12]),vv:parseFloat(vals[13]),
+      TMP:parseFloat(vals[14]),HR:parseFloat(vals[15]),PRB:parseFloat(vals[16]),RS:parseFloat(vals[17]),
+      LL:parseFloat(vals[18]),BEN:parseFloat(vals[19]),TOL:parseFloat(vals[20]),MXIL:parseFloat(vals[21]),PM25:parseFloat(vals[22])};
+  });
+}
+
+function getLatestByStation(rows){
+  const st={};
+  rows.forEach(r=>{
+    if(!r.id||isNaN(r.TMP)&&isNaN(r.NO2)&&isNaN(r.PM10))return;
+    const prev=st[r.id];
+    if(!prev||r.fecha>prev.fecha||(r.fecha===prev.fecha&&r.hora>prev.hora))st[r.id]=r;
+  });
+  return Object.values(st);
+}
+
+function airQuality(r){
+  const no2=r.NO2||0,pm10=r.PM10||0,pm25=r.PM25||0,o3=r.O3||0,so2=r.SO2||0;
+  if(pm10>100||pm25>50||no2>200||o3>180||so2>350)return{label:"Mala",color:"#ef4444"};
+  if(pm10>50||pm25>25||no2>100||o3>120||so2>200)return{label:"Mejorable",color:"#f97316"};
+  if(pm10>25||pm25>15||no2>50||o3>60||so2>100)return{label:"Aceptable",color:"#f59e0b"};
+  return{label:"Buena",color:"#22c55e"};
+}
+
+function v(n){return isNaN(n)?"--":n}
+
+function yesterdayStr(){
+  const d=new Date();d.setDate(d.getDate()-1);
+  return d.toISOString().slice(0,10);
+}
+
+function getRainYesterday(rows){
+  const ayer=yesterdayStr();
+  const acc={};
+  rows.forEach(r=>{
+    if(r.fecha!==ayer||isNaN(r.LL))return;
+    if(!acc[r.id])acc[r.id]={id:r.id,name:r.name,lat:r.lat,lon:r.lon,total:0};
+    acc[r.id].total+=r.LL;
+  });
+  return Object.values(acc);
+}
+
+function rainColor(mm){
+  if(mm<=0)return"rgba(100,181,246,0.15)";
+  if(mm<2)return"rgba(100,181,246,0.3)";
+  if(mm<5)return"rgba(66,165,245,0.4)";
+  if(mm<15)return"rgba(30,136,229,0.45)";
+  return"rgba(21,101,192,0.5)";
+}
+
+async function loadAire(){
+  try{
+    showStatus("Cargando calidad del aire...");
+    const r=await fetch(AIRE_URL);if(!r.ok)throw new Error(r.status);
+    const rows=parseAireCSV(await r.text());
+    const latest=getLatestByStation(rows);
+    const rain=getRainYesterday(rows);
+    if(aireLayer)aireLayer.clearLayers();else aireLayer=L.layerGroup();
+    if(currentMode==="meteo"&&currentMeteoTab==="aire")aireLayer.addTo(map);
+
+    rain.forEach(s=>{
+      if(s.total<=0)return;
+      const radius=Math.min(300+s.total*120,2500);
+      L.circle([s.lat,s.lon],{radius,color:rainColor(s.total),fillColor:rainColor(s.total),fillOpacity:1,weight:0,interactive:false}).addTo(aireLayer);
+    });
+
+    let panelHtml="";
+    latest.forEach(s=>{
+      const q=airQuality(s);
+      const icon=L.divIcon({html:`<div class="aire-icon" style="background:${q.color}">${isNaN(s.TMP)?"--":Math.round(s.TMP)}°</div>`,className:"",iconSize:[36,36],iconAnchor:[18,18]});
+      const shortName=s.name.replace("Estación ","");
+      const stRain=rain.find(x=>x.id===s.id);
+      const rainMm=stRain?stRain.total.toFixed(1):"0";
+      L.marker([s.lat,s.lon],{icon}).addTo(aireLayer).bindPopup(
+        `<b>${s.name}</b><br><small>${s.fecha} · ${s.hora}:00h</small><br><b style="color:${q.color}">Calidad: ${q.label}</b>`+
+        `<hr style="border-color:rgba(0,0,0,.1);margin:4px 0"><b>Meteorología</b><br>`+
+        `Temp: ${v(s.TMP)}°C · Humedad: ${v(s.HR)}% · Viento: ${v(s.vv)} m/s · Presión: ${v(s.PRB)} hPa`+
+        `<br>Lluvia ahora: ${v(s.LL)} mm · <b>Acum. ayer: ${rainMm} mm</b>`+
+        `<hr style="border-color:rgba(0,0,0,.1);margin:4px 0"><b>Contaminantes (μg/m³)</b><br>`+
+        `NO₂: ${v(s.NO2)} · PM₁₀: ${v(s.PM10)} · PM₂.₅: ${v(s.PM25)}<br>O₃: ${v(s.O3)} · SO₂: ${v(s.SO2)} · CO: ${v(s.CO)}`
+      );
+      panelHtml+=`<div class="aire-card"><div class="aire-station">${shortName}</div>`+
+        `<div class="aire-row"><span>🌡 ${v(s.TMP)}°C</span><span>💧 ${v(s.HR)}%</span><span>💨 ${v(s.vv)} m/s</span><span>🌧 ${rainMm} mm ayer</span></div>`+
+        `<div class="aire-row"><span class="aire-qual" style="color:${q.color}">● ${q.label}</span><span>NO₂ ${v(s.NO2)}</span><span>PM₁₀ ${v(s.PM10)}</span><span>O₃ ${v(s.O3)}</span></div></div>`;
+    });
+    document.getElementById("aire-stops").innerHTML=panelHtml;
+    const d=latest[0];
+    document.getElementById("info").textContent=d?`${latest.length} estaciones · ${d.fecha} ${d.hora}:00h`:"Sin datos";
+    showStatus("");
+  }catch(e){showStatus("");document.getElementById("info").textContent="Error aire: "+e.message}
+}
+
+// --- Estaciones AEMET via Open-Meteo (sin API key) ---
+const AEMET_EST=[
+  {id:"1208H",name:"Gijón-Musel",lat:43.5597,lon:-5.7008,alt:5},
+  {id:"1207U",name:"Gijón-Campus",lat:43.5231,lon:-5.6211,alt:26}
+];
+const OM_BASE="https://api.open-meteo.com/v1/forecast?wind_speed_unit=kmh&timezone=Europe/Madrid&current=temperature_2m,relative_humidity_2m,apparent_temperature,dewpoint_2m,wind_speed_10m,wind_direction_10m,windgusts_10m,surface_pressure,precipitation";
+
+async function loadAemet(){
+  try{
+    const results=await Promise.all(AEMET_EST.map(async est=>{
+      try{
+        const r=await fetch(`${OM_BASE}&latitude=${est.lat}&longitude=${est.lon}`);
+        if(!r.ok)return null;
+        const d=await r.json();
+        const c=d.current;if(!c)return null;
+        const windDir=c.wind_direction_10m;
+        const windArrow=windDir!=null?["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"][Math.round(windDir/22.5)%16]:"--";
+        return{...est,
+          temp:c.temperature_2m,heatIndex:c.apparent_temperature,dewpt:c.dewpoint_2m,
+          humidity:c.relative_humidity_2m,wind:c.wind_speed_10m,gust:c.windgusts_10m,
+          winddir:windDir,windArrow,pressure:c.surface_pressure,precip:c.precipitation||0,
+          time:c.time?c.time.split("T")[1].slice(0,5):""};
+      }catch{return null}
+    }));
+    const obs=results.filter(Boolean);
+    if(!obs.length)return;
+    if(aemetLayer)aemetLayer.clearLayers();else aemetLayer=L.layerGroup();
+    if(currentMode==="meteo"&&currentMeteoTab==="tiempo")aemetLayer.addTo(map);
+    obs.forEach(s=>{
+      const col=tempColor(s.temp);
+      const icon=L.divIcon({html:`<div class="aire-icon" style="background:${col}">${s.temp!=null?Math.round(s.temp):"--"}°</div>`,className:"",iconSize:[36,36],iconAnchor:[18,18]});
+      L.marker([s.lat,s.lon],{icon}).addTo(aemetLayer).bindPopup(
+        `<b>${s.name}</b><br><small>AEMET ${s.id} · ${s.time} · ${s.alt}m</small><br>`+
+        `Temp: <b>${s.temp!=null?s.temp.toFixed(1):"--"}°C</b> · Sensación: ${s.heatIndex!=null?s.heatIndex.toFixed(1):"--"}°C<br>`+
+        `Humedad: ${s.humidity!=null?Math.round(s.humidity):"--"}% · Rocío: ${s.dewpt!=null?s.dewpt.toFixed(1):"--"}°C<br>`+
+        `Viento: ${s.wind!=null?s.wind.toFixed(0):"--"} km/h (racha ${s.gust!=null?s.gust.toFixed(0):"--"}) · ${s.windArrow}<br>`+
+        `Presión: ${s.pressure!=null?s.pressure.toFixed(1):"--"} hPa · Precip: ${s.precip} mm`
+      );
+    });
+  }catch(e){console.error("AEMET load error:",e)}
+}
+
+async function loadAireTemp(){
+  try{
+    showStatus("Cargando temperaturas...");
+    const r=await fetch(AIRE_URL);if(!r.ok)throw new Error(r.status);
+    const rows=parseAireCSV(await r.text());
+    const latest=getLatestByStation(rows);
+    if(aireTempLayer)aireTempLayer.clearLayers();else aireTempLayer=L.layerGroup();
+    if(currentMode==="meteo"&&currentMeteoTab==="tiempo")aireTempLayer.addTo(map);
+    latest.forEach(s=>{
+      if(isNaN(s.TMP))return;
+      const col=tempColor(s.TMP);
+      const icon=L.divIcon({html:`<div class="aire-icon" style="background:${col}">${Math.round(s.TMP)}°</div>`,className:"",iconSize:[36,36],iconAnchor:[18,18]});
+      L.marker([s.lat,s.lon],{icon}).addTo(aireTempLayer).bindPopup(
+        `<b>${s.name}</b><br><small>${s.fecha} · ${s.hora}:00h</small><br>`+
+        `Temp: <b>${v(s.TMP)}°C</b> · Humedad: ${v(s.HR)}%<br>`+
+        `Viento: ${v(s.vv)} m/s · Presión: ${v(s.PRB)} hPa`
+      );
+    });
+    showStatus("");
+  }catch(e){showStatus("");}
+}
+
+function setMeteoTab(tab){
+  if(currentMeteoTab===tab)return;
+  currentMeteoTab=tab;
+  document.getElementById("tab-meteo-tiempo").classList.toggle("on",tab==="tiempo");
+  document.getElementById("tab-meteo-aire").classList.toggle("on",tab==="aire");
+  if(aireLayer&&map.hasLayer(aireLayer))map.removeLayer(aireLayer);
+  if(aireTempLayer&&map.hasLayer(aireTempLayer))map.removeLayer(aireTempLayer);
+  if(meteoLayer&&map.hasLayer(meteoLayer))map.removeLayer(meteoLayer);
+  if(aemetLayer&&map.hasLayer(aemetLayer))map.removeLayer(aemetLayer);
+  document.getElementById("aire-panel").style.display=tab==="aire"?"block":"none";
+  if(tab==="tiempo"){
+    loadMeteo();
+    loadAireTemp();
+    loadAemet();
+  }else{
+    loadAire();
+  }
+}
+
+// --- Gijón Bici ---
+const BICI_API="https://api.citybik.es/v2/networks/gijon";
+const BICI_DETAIL="https://api.allorigins.win/get?url="+encodeURIComponent("https://bici.gijon.es/api/client/entities/stations/");
+let biciLayer=null,biciTimer=null,currentMode="bus",currentMeteoTab=null;
+let playasLayer=null,biciStationsData=[];
+
+function setMode(mode){
+  if(compareActive)toggleCompare();
+
+  currentMode=mode;
+  document.getElementById("mode-bus").classList.toggle("on",mode==="bus");
+  document.getElementById("mode-bici").classList.toggle("on",mode==="bici");
+  document.getElementById("mode-taxi").classList.toggle("on",mode==="taxi");
+  document.getElementById("mode-meteo").classList.toggle("on",mode==="meteo");
+  document.getElementById("mode-playas").classList.toggle("on",mode==="playas");
+  document.getElementById("mode-agenda").classList.toggle("on",mode==="agenda");
+  document.getElementById("btn-compare").style.background="rgba(0,0,0,.7)";
+
+  document.getElementById("bus-tabs").style.display=mode==="bus"?"block":"none";
+  document.getElementById("meteo-tabs").style.display=mode==="meteo"?"block":"none";
+  document.getElementById("legend").style.display="none";
+  document.getElementById("search-panel").style.display="none";
+  document.getElementById("taxi-panel").style.display=mode==="taxi"?"block":"none";
+  document.getElementById("aire-panel").style.display="none";
+  document.getElementById("mar-panel").style.display=mode==="playas"?"block":"none";
+  document.getElementById("compare-bar").style.display="none";
+  document.getElementById("agenda-panel").style.display=mode==="agenda"?"flex":"none";
+  document.getElementById("near-panel").style.display=(mode==="bici"||mode==="taxi")?"block":"none";
+  if(mode!=="bici"&&mode!=="taxi"){document.getElementById("near-results").style.display="none";document.getElementById("near-inp").value="";document.getElementById("near-sug").style.display="none";}
+
+  if(mode!=="bus"){closeStopDash();if(stopsLayer)map.removeLayer(stopsLayer);activeBusTab=null;document.querySelectorAll("#bus-tabs .tab-btn").forEach(b=>b.classList.remove("on"))}
+  else{setBusTab("par")}
+  if(busLayer){if(mode==="bus")busLayer.addTo(map);else map.removeLayer(busLayer)}
+  Object.entries(routeLayers).forEach(([id,layer])=>{
+    if(mode==="bus"&&!hiddenLines.has(parseInt(id)))layer.addTo(map);
+    else map.removeLayer(layer);
+  });
+  if(biciLayer){if(mode==="bici")biciLayer.addTo(map);else map.removeLayer(biciLayer)}
+  if(taxiLayer){if(mode==="taxi")taxiLayer.addTo(map);else map.removeLayer(taxiLayer)}
+  if(aireLayer&&map.hasLayer(aireLayer))map.removeLayer(aireLayer);
+  if(aireTempLayer&&map.hasLayer(aireTempLayer))map.removeLayer(aireTempLayer);
+  if(meteoLayer&&map.hasLayer(meteoLayer))map.removeLayer(meteoLayer);
+  if(aemetLayer&&map.hasLayer(aemetLayer))map.removeLayer(aemetLayer);
+  if(playasLayer){if(mode==="playas")playasLayer.addTo(map);else map.removeLayer(playasLayer)}
+  if(nearbyMarkers&&mode!=="bus")nearbyMarkers.clearLayers();
+
+  if(biciTimer&&mode!=="bici"){clearInterval(biciTimer);biciTimer=null}
+  if(mode==="bici"){loadBici();if(!biciTimer)biciTimer=setInterval(loadBici,30000)}
+  else if(mode==="taxi")loadTaxi();
+  else if(mode==="meteo"){currentMeteoTab=null;setMeteoTab('tiempo')}
+  else if(mode==="playas")loadPlayas();
+  else if(mode==="bus")loadBuses();
+  else if(mode==="agenda")loadAgenda();
+}
+
+function biciColor(n){if(n<=0)return"#ef4444";if(n<=2)return"#f59e0b";return"#22c55e"}
+
+async function loadBici(){
+  try{
+    const r=await fetch(BICI_API);if(!r.ok)return;
+    const d=await r.json();
+    const stations=d.network?.stations||[];
+    if(biciLayer)biciLayer.clearLayers();else biciLayer=L.layerGroup();
+    if(currentMode==="bici")biciLayer.addTo(map);
+    biciStationsData=[];
+    let totalBikes=0;
+    stations.forEach(s=>{
+      biciStationsData.push({name:s.name,lat:s.latitude,lon:s.longitude,bikes:s.free_bikes||0});
+      const bikes=s.free_bikes||0;
+      const uid=s.extra?.uid;
+      totalBikes+=bikes;
+      const color=biciColor(bikes);
+      const icon=L.divIcon({html:`<div class="bici-icon" style="background:${color}">${bikes}</div>`,className:"",iconSize:[24,24],iconAnchor:[12,12]});
+      const marker=L.marker([s.latitude,s.longitude],{icon}).addTo(biciLayer);
+      const popupDiv=document.createElement("div");
+      popupDiv.innerHTML=`<b>${s.name}</b><br>Bicis disponibles: <b style="color:${biciColor(bikes)}">${bikes}</b><br><span class="bici-slots" style="color:#888">Plazas: cargando...</span>`;
+      marker.bindPopup(popupDiv);
+      marker.on("popupopen",async()=>{
+        if(!uid)return;
+        try{
+          const dr=await fetch(BICI_DETAIL+uid);if(!dr.ok)return;
+          const dw=await dr.json();const inner=JSON.parse(dw.contents);
+          const st=inner.data?.station;if(!st)return;
+          popupDiv.querySelector(".bici-slots").innerHTML=`Plazas disponibles: <b>${st.availableSlots||0}</b>`;
+        }catch{}
+      });
+    });
+    document.getElementById("info").textContent=`${stations.length} estaciones · ${totalBikes} bicis disponibles · ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}`;
+  }catch(e){document.getElementById("info").textContent="Error bici: "+e.message}
+}
+
+// --- Search + Dashboard ---
+let allStops=null,searchMarker=null,nearbyMarkers=L.layerGroup().addTo(map),stopsLayer=null;
+const CARTO_CANDIDATES="https://www.cartociudad.es/geocoder/api/geocoder/candidates";
+const CARTO_FIND="https://www.cartociudad.es/geocoder/api/geocoder/find";
+
+async function loadAllStops(){
+  const d=await apiFetch("paradas/todasParadas");
+  allStops=Object.values(d).filter(s=>s&&s.latitud).map(s=>({id:s.idparada,name:s.descripcion,lat:parseFloat(s.latitud),lon:parseFloat(s.longitud)}));
+}
+
+function findNearestStops(lat,lon,n){
+  if(!allStops)return[];
+  return allStops.map(s=>{const dx=(s.lon-lon)*Math.cos(lat*Math.PI/180)*111320,dy=(s.lat-lat)*111320;return{...s,dist:Math.sqrt(dx*dx+dy*dy)}}).sort((a,b)=>a.dist-b.dist).slice(0,n);
+}
+
+let searchDeb=null,searchMode="address";
+const sinp=document.getElementById("inp-search"),slist=document.getElementById("sug-list");
+
+function normalizeText(t){return t.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()}
+
+function searchStopsLocal(query){
+  if(!allStops)return[];
+  const q=normalizeText(query);
+  const isNum=/^\d+$/.test(query.trim());
+  return allStops.filter(s=>{
+    if(isNum)return String(s.id).includes(query.trim());
+    return normalizeText(s.name).includes(q);
+  }).slice(0,8);
+}
+
+function buildStopsLayer(){
+  if(stopsLayer||!allStops)return;
+  stopsLayer=L.layerGroup();
+  allStops.forEach(s=>{
+    L.circleMarker([s.lat,s.lon],{radius:5,fillColor:"#1565C0",color:"#fff",weight:1.5,fillOpacity:0.8})
+      .addTo(stopsLayer)
+      .bindTooltip(s.name,{direction:"top",offset:[0,-6],className:"stop-label"})
+      .on("click",()=>showStopDash(s));
+  });
+}
+
+let activeBusTab=null;
+function setBusTab(tab){
+  // Al salir de "Líneas", quitar del mapa las rutas visibles
+  if(activeBusTab==="lin"&&tab!=="lin"){
+    Object.values(routeLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+  }
+  if(activeBusTab===tab){
+    activeBusTab=null;
+    document.querySelectorAll("#bus-tabs .tab-btn").forEach(b=>b.classList.remove("on"));
+    document.getElementById("search-panel").style.display="none";
+    document.getElementById("legend").style.display="none";
+    if(stopsLayer)map.removeLayer(stopsLayer);
+    if(tab==="lin")Object.values(routeLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});
+    closeStopDash();
+    return;
+  }
+  activeBusTab=tab;
+  document.getElementById("tab-dir").classList.toggle("on",tab==="dir");
+  document.getElementById("tab-par").classList.toggle("on",tab==="par");
+  document.getElementById("tab-lin").classList.toggle("on",tab==="lin");
+  if(tab==="dir"){
+    searchMode="address";sinp.value="";slist.style.display="none";
+    sinp.placeholder="Buscar dirección en Gijón...";
+    document.getElementById("search-panel").style.display="block";
+    document.getElementById("legend").style.display="none";
+    if(stopsLayer)map.removeLayer(stopsLayer);
+    closeStopDash();
+  }else if(tab==="par"){
+    searchMode="stop";sinp.value="";slist.style.display="none";
+    sinp.placeholder="Buscar parada (nombre o código)...";
+    document.getElementById("search-panel").style.display="block";
+    document.getElementById("legend").style.display="none";
+    buildStopsLayer();if(stopsLayer)stopsLayer.addTo(map);
+  }else if(tab==="lin"){
+    document.getElementById("search-panel").style.display="none";
+    document.getElementById("legend").style.display="block";
+    if(stopsLayer)map.removeLayer(stopsLayer);
+    closeStopDash();
+    // Restaurar rutas que el usuario tenía visibles
+    Object.entries(routeLayers).forEach(([id,l])=>{if(!hiddenLines.has(parseInt(id)))l.addTo(map)});
+  }
+}
+
+async function showStopDash(stop){
+  nearbyMarkers.clearLayers();
+  if(searchMarker){map.removeLayer(searchMarker);searchMarker=null}
+  L.circleMarker([stop.lat,stop.lon],{radius:10,fillColor:"#1565C0",color:"#fff",weight:3,fillOpacity:0.9}).addTo(nearbyMarkers)
+    .bindTooltip(stop.name,{permanent:true,direction:"right",offset:[10,0],className:"stop-label"});
+  map.setView([stop.lat+0.002,stop.lon],17);
+
+  const panel=document.getElementById("stop-dash");
+  const container=document.getElementById("sd-stops");
+  document.getElementById("sd-label").innerHTML=`${stop.name} <span class="sd-code">#${stop.id}</span>`;
+  container.innerHTML="<div style='color:#888;font-size:12px'>Cargando...</div>";
+  panel.style.display="block";
+
+  let html="";
+  try{
+    const d=await apiFetch(`paradas/parada/${stop.id}`);
+    const llegadas=d.llegadas||[];
+    if(llegadas.length){
+      html=llegadas.map(l=>{
+        const lineColor=lineas[l.linea?.idlinea]?.color||"#888";
+        return`<div class="arrival"><div class="arr-line" style="background:${lineColor}">${l.linea?.codigo||"?"}</div><div class="arr-dest">${l.trayecto?.destino||""}</div><div class="arr-time">${l.minutos} min</div></div>`;
+      }).join("");
+    }else{html=`<div style="color:#666;font-size:12px">Sin buses en este momento</div>`}
+  }catch{html=`<div style="color:#666;font-size:12px">Error al consultar</div>`}
+  container.innerHTML=html;
+}
+
+function closeStopDash(){document.getElementById("stop-dash").style.display="none";nearbyMarkers.clearLayers();if(searchMarker){map.removeLayer(searchMarker);searchMarker=null}}
+
+sinp.addEventListener("input",function(){clearTimeout(searchDeb);const q=this.value.trim();
+  if(searchMode==="stop"){
+    if(q.length<2){slist.style.display="none";return}
+    const matches=searchStopsLocal(q);
+    if(!matches.length){slist.style.display="none";return}
+    slist.innerHTML="";
+    matches.forEach(s=>{const div=document.createElement("div");div.innerHTML=`${s.name}<small> #${s.id}</small>`;
+      div.addEventListener("click",()=>{slist.style.display="none";sinp.value=s.name;showStopDash(s)});
+      slist.appendChild(div)});
+    slist.style.display="block";return;
+  }
+  if(q.length<3){slist.style.display="none";return}
+  searchDeb=setTimeout(async()=>{
+    try{const r=await fetch(`${CARTO_CANDIDATES}?q=${encodeURIComponent(q+" gijon")}&limit=5`);if(!r.ok)return;
+    const data=await r.json();
+    const gij=data.filter(d=>d.muniCode==="33024");
+    if(!gij.length){slist.style.display="none";return}
+    slist.innerHTML="";
+    gij.forEach(d=>{const div=document.createElement("div");div.innerHTML=`${d.address}<small> ${d.tip_via||""}</small>`;
+      div.addEventListener("click",async()=>{slist.style.display="none";sinp.value=d.address;
+        try{const fr=await fetch(`${CARTO_FIND}?q=${encodeURIComponent(d.address+" gijon")}&type=${d.type}&id=${d.id}`);if(!fr.ok)return;
+        const fd=await fr.json();if(fd.lat&&fd.lng)showNearby(fd.lat,fd.lng)}catch{}
+      });slist.appendChild(div)});
+    slist.style.display="block"}catch{}
+  },400)});
+sinp.addEventListener("keydown",e=>{if(e.key==="Enter"){slist.style.display="none";const q=sinp.value.trim();
+  if(searchMode==="stop"){if(q.length>=2){const matches=searchStopsLocal(q);if(matches.length)showStopDash(matches[0])}return}
+  if(q.length>=3)(async()=>{
+  try{const r=await fetch(`${CARTO_FIND}?q=${encodeURIComponent(q+" gijon")}`);if(!r.ok)return;const d=await r.json();if(d.lat&&d.lng)showNearby(d.lat,d.lng)}catch{}})()}});
+document.addEventListener("click",e=>{if(!e.target.closest("#search-panel"))slist.style.display="none"});
+
+function gpsSearch(){
+  if(!navigator.geolocation){alert("Geolocalización no disponible");return}
+  showStatus("Obteniendo ubicación...");
+  navigator.geolocation.getCurrentPosition(p=>{showStatus("");showNearby(p.coords.latitude,p.coords.longitude)},
+    e=>{showStatus("");alert("Error GPS: "+e.message)},{enableHighAccuracy:true,timeout:10000});
+}
+
+async function showNearby(lat,lon){
+  nearbyMarkers.clearLayers();
+  if(searchMarker){map.removeLayer(searchMarker);searchMarker=null}
+  searchMarker=L.marker([lat,lon],{zIndexOffset:2000}).addTo(map).bindPopup("Tu ubicación").openPopup();
+  map.setView([lat+0.003,lon],16);
+
+  const nearest=findNearestStops(lat,lon,5);
+  if(!nearest.length){showStatus("No hay paradas cercanas");return}
+
+  nearest.forEach((s,i)=>{
+    L.circleMarker([s.lat,s.lon],{radius:8,fillColor:"#1565C0",color:"#fff",weight:2,fillOpacity:0.9}).addTo(nearbyMarkers)
+      .bindTooltip(`${i+1}. ${s.name}`,{permanent:true,direction:"right",offset:[10,0],className:"stop-label"});
+  });
+
+  const panel=document.getElementById("stop-dash");
+  const container=document.getElementById("sd-stops");
+  document.getElementById("sd-label").innerHTML="Paradas cercanas";
+  container.innerHTML="<div style='color:#888;font-size:12px'>Cargando tiempos...</div>";
+  panel.style.display="block";
+
+  let html="";
+  for(const s of nearest){
+    const distTxt=s.dist<1000?Math.round(s.dist)+" m":(s.dist/1000).toFixed(1)+" km";
+    let arrivalsHtml="";
+    try{
+      const d=await apiFetch(`paradas/parada/${s.id}`);
+      const llegadas=d.llegadas||[];
+      if(llegadas.length){
+        arrivalsHtml=llegadas.map(l=>{
+          const lineColor=lineas[l.linea?.idlinea]?.color||"#888";
+          return`<div class="arrival"><div class="arr-line" style="background:${lineColor}">${l.linea?.codigo||"?"}</div><div class="arr-dest">${l.trayecto?.destino||""}</div><div class="arr-time">${l.minutos} min</div></div>`;
+        }).join("");
+      }else{arrivalsHtml=`<div style="color:#666;font-size:11px">Sin buses en este momento</div>`}
+    }catch{arrivalsHtml=`<div style="color:#666;font-size:11px">Error al consultar</div>`}
+
+    html+=`<div class="stop-card"><div class="stop-name">${s.name}</div><div class="stop-dist">A ${distTxt}</div>${arrivalsHtml}</div>`;
+  }
+  container.innerHTML=html;
+}
+
+async function init(){
+  showStatus("Conectando...");
+  try{
+    await auth();
+    showStatus("Cargando líneas...");
+    await loadLineas();
+    buildLegend();
+    await loadAllStops();
+    showStatus("Cargando buses...");
+    await loadBuses();
+    showStatus("");
+    setInterval(loadBuses,15000);
+    document.getElementById("bus-tabs").style.display="block";
+    setBusTab("par");
+  }catch(e){showStatus("Error: "+e.message)}
+}
+
+// --- Playas ---
+const BANDERAS_URL="https://opendata.gijon.es/descargar.php?id=973&tipo=JSON";
+const MAR_DIRECT="https://datoasturias.com/api/dashboard.php?action=estado-mar";
+const MAREAS_DIRECT="https://datoasturias.com/api/dashboard.php?action=mareas";
+const MAR_URL="https://api.allorigins.win/get?url="+encodeURIComponent(MAR_DIRECT);
+const MAREAS_URL="https://api.allorigins.win/get?url="+encodeURIComponent(MAREAS_DIRECT);
+function degToCompass(deg){const d=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];return d[Math.round(deg/22.5)%16]}
+const PLAYAS_LOCS={
+  "arbeyal":        {lat:43.5448,lon:-5.6941,nombre:"Playa de L'Arbeyal"},
+  "escalera4":      {lat:43.5424,lon:-5.6592,nombre:"San Lorenzo — Escalera 4 (La Escalerona)"},
+  "escalera8":      {lat:43.5410,lon:-5.6545,nombre:"San Lorenzo — Escalera 8"},
+  "escalera12":     {lat:43.5405,lon:-5.6490,nombre:"San Lorenzo — Escalera 12"},
+  "vahones":        {lat:43.5451,lon:-5.6435,nombre:"Playa de Los Vahones"},
+  "rinconín":       {lat:43.5483,lon:-5.6393,nombre:"Playa del Rinconcín"},
+  "peñarrubia":     {lat:43.5501,lon:-5.6285,nombre:"Playa de Peñarrubia"},
+  "serín":          {lat:43.5497,lon:-5.6089,nombre:"Playa de Serín"},
+  "estaño":         {lat:43.5478,lon:-5.5977,nombre:"Playa del Estaño"}
+};
+
+function banderaColor(e){
+  const s=(e||"").toLowerCase();
+  if(s==="verde")return"#22c55e";
+  if(s==="amarilla")return"#f59e0b";
+  if(s==="roja")return"#ef4444";
+  return"#6b7280";
+}
+
+async function _fetchMarJson(directUrl, proxyUrl){
+  try{
+    const r=await fetch(directUrl);
+    if(r.ok)return await r.json();
+  }catch(e){}
+  try{
+    const r=await fetch(proxyUrl);
+    if(r.ok){const w=await r.json();return w.contents?JSON.parse(w.contents):null;}
+  }catch(e){}
+  return null;
+}
+
+async function loadPlayas(){
+  try{
+    showStatus("Cargando playas...");
+    const rBand=await fetch(BANDERAS_URL);
+    if(!rBand.ok)throw new Error("HTTP "+rBand.status);
+    const data=await rBand.json();
+    const banderas=data.banderas?.bandera?.[0]||{};
+    if(playasLayer)playasLayer.clearLayers();else playasLayer=L.layerGroup();
+    if(currentMode==="playas")playasLayer.addTo(map);
+    let verdes=0,amarillas=0,rojas=0,cerradas=0;
+    Object.entries(banderas).forEach(([key,estado])=>{
+      const loc=PLAYAS_LOCS[key];if(!loc)return;
+      const color=banderaColor(estado);
+      const cerrada=estado==="-----";
+      if(cerrada)cerradas++;
+      else if(estado.toLowerCase()==="verde")verdes++;
+      else if(estado.toLowerCase()==="amarilla")amarillas++;
+      else if(estado.toLowerCase()==="roja")rojas++;
+      const icon=L.divIcon({html:`<div class="playa-icon" style="background:${color}">🏖</div>`,className:"",iconSize:[30,30],iconAnchor:[15,15]});
+      L.marker([loc.lat,loc.lon],{icon}).addTo(playasLayer).bindPopup(
+        `<b>${loc.nombre}</b><br>`+
+        `Bandera: <b style="color:${color}">${cerrada?"Sin servicio":estado}</b><br><br>`+
+        `<a href="https://www.gijon.es/es/playas" target="_blank" style="color:#1565C0;font-size:11px;">Ver estado playas →</a>`
+      );
+    });
+    document.getElementById("info").textContent=`Playas · 🟢 ${verdes} verde · 🟡 ${amarillas} amarilla · 🔴 ${rojas} roja · ⚫ ${cerradas} cerradas`;
+    showStatus("");
+    // Datos del mar en segundo plano (no bloquea las banderas)
+    _loadMarPanel();
+  }catch(e){showStatus("");document.getElementById("info").textContent="Error playas: "+e.message}
+}
+
+async function _loadMarPanel(){
+  try{
+    const [marJson,mareasJson]=await Promise.all([
+      _fetchMarJson(MAR_DIRECT,MAR_URL),
+      _fetchMarJson(MAREAS_DIRECT,MAREAS_URL)
+    ]);
+    const port=marJson?.data?.ports?.gijon;
+    const mareaGijon=mareasJson?.data?.ports?.find(p=>p.id==="gijon");
+    let html="";
+    if(port){
+      html+=`<div class="mar-row"><span class="mar-label">🌡️ Temp. agua</span><span class="mar-val">${port.waterTempC}°C</span></div>`;
+      html+=`<div class="mar-row"><span class="mar-label">🌊 Oleaje</span><span class="mar-val">${port.waveHeightM}m · ${port.wavePeakPeriodS}s · ${degToCompass(port.waveDirectionDeg)}</span></div>`;
+      html+=`<div class="mar-row"><span class="mar-label">💨 Viento</span><span class="mar-val">${port.windSpeedKmh} km/h ${degToCompass(port.windDirectionDeg)}</span></div>`;
+      if(port.pressureHpa)html+=`<div class="mar-row"><span class="mar-label">🌀 Presión</span><span class="mar-val">${port.pressureHpa} hPa</span></div>`;
+    }
+    if(mareaGijon?.nextEvent){
+      const e=mareaGijon.nextEvent;
+      const lbl=e.tipo==="pleamar"?"↑ Pleamar":"↓ Bajamar";
+      html+=`<div class="mar-row"><span class="mar-label">${lbl}</span><span class="mar-val">${e.hora} · ${e.alturaM}m</span></div>`;
+    }
+    if(currentMode==="playas")
+      document.getElementById("mar-content").innerHTML=html||`<span style="color:#94a3b8">No disponible</span>`;
+  }catch(e){}
+}
+
+init();
+
+// ── AGENDA (opendata.gijon.es CHART) ─────────────────────────────────────────
+let agendaDayData={},agendaSelDay=null;
+
+function formatAgendaDay(dateStr){
+  const d=new Date(dateStr+'T00:00:00');
+  const today=new Date();today.setHours(0,0,0,0);
+  const diff=(d-today)/86400000;
+  if(diff===0)return'Hoy';
+  if(diff===1)return'Mañana';
+  return d.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'});
+}
+
+function parseFechas(str){
+  const s=String(str||'');
+  const parts=s.split('|');
+  const fi=parts[0].replace(/\n/g,'').trim();
+  const ff=parts.length>1?parts[1].trim():fi;
+  return{fi,ff};
+}
+
+function renderAgendaDay(day){
+  document.querySelectorAll('.day-tab').forEach(b=>b.classList.toggle('on',b.dataset.day===day));
+  const el=document.getElementById('agenda-content');
+  el.scrollTop=0;
+  const evs=agendaDayData[day]||[];
+  if(!evs.length){el.innerHTML='<div style="padding:30px;color:#94a3b8;text-align:center;font-size:13px">Sin eventos para este día</div>';return;}
+  el.innerHTML=evs.map(e=>{
+    const hora=e.hora_inicio&&e.hora_inicio!=='00:00'?`🕐 ${e.hora_inicio}`:'';
+    const lugar=e.titulo_directorio||'';
+    const tipo=e.tipo||e.materia||'';
+    const ongoing=e.fecha_inicio<day;
+    const link=e.alias?(e.alias.startsWith('http')?e.alias:`https://www.gijon.es${e.alias.startsWith('/')?'':'/'}${e.alias}`):'#';
+    return`<a href="${link}" target="_blank" class="agenda-card">
+      <div class="agenda-title">${e.titulo}${ongoing?' <span style="font-size:10px;font-weight:400;color:#64B5F6">· en curso</span>':''}</div>
+      <div class="agenda-meta">
+        ${lugar?`<span style="color:#64B5F6">📍 ${lugar}</span>`:''}
+        ${hora?`<span>${hora}</span>`:''}
+        ${tipo?`<span style="color:#94a3b8">${tipo}</span>`:''}
+      </div>
+    </a>`;
+  }).join('');
+}
+
+async function loadAgenda(selDay){
+  const el=document.getElementById('agenda-content');
+  const daysEl=document.getElementById('agenda-days');
+  if(!el)return;
+  if(selDay){agendaSelDay=selDay;renderAgendaDay(selDay);return;}
+  agendaDayData={};
+  if(daysEl)daysEl.innerHTML='';
+  el.innerHTML='<div style="text-align:center;padding:40px 0;color:#94a3b8;font-size:13px">Cargando eventos...</div>';
+  try{
+    const r=await fetch('https://opendata.gijon.es/descargar.php?id=728&tipo=CHART');
+    if(!r.ok)throw new Error(r.status);
+    const data=await r.json();
+    const evs=(data.rows||[]).map(row=>{
+      const c=(row.c||[]).map(x=>x?.v??'');
+      const{fi,ff}=parseFechas(c[25]);
+      return{titulo:c[0],materia:c[1],tipo:c[3],titulo_directorio:c[15],hora_inicio:String(c[21]||''),hora_fin:String(c[23]||''),alias:(typeof c[27]==='string'&&c[27].startsWith('http'))?c[27].trim():'',fecha_inicio:fi,fecha_fin:ff};
+    }).filter(e=>e.fecha_inicio);
+    const today=new Date();today.setHours(0,0,0,0);
+    const days=[];
+    for(let i=0;i<5;i++){const d=new Date(today);d.setDate(d.getDate()+i);days.push(d.toISOString().split('T')[0]);}
+    days.forEach(day=>{
+      const active=evs.filter(e=>e.fecha_inicio<=day&&e.fecha_fin>=day);
+      active.sort((a,b)=>{
+        if(a.fecha_inicio===day&&b.fecha_inicio!==day)return -1;
+        if(a.fecha_inicio!==day&&b.fecha_inicio===day)return 1;
+        return(a.hora_inicio||'00:00').localeCompare(b.hora_inicio||'00:00');
+      });
+      if(active.length)agendaDayData[day]=active;
+    });
+    const activeDays=days.filter(d=>agendaDayData[d]);
+    if(!activeDays.length){el.innerHTML='<div style="padding:30px;color:#94a3b8;text-align:center;font-size:13px">No hay eventos próximos</div>';return;}
+    if(daysEl)daysEl.innerHTML=activeDays.map(d=>`<button class="day-tab" data-day="${d}" onclick="loadAgenda('${d}')">${formatAgendaDay(d)}</button>`).join('');
+    agendaSelDay=activeDays[0];
+    renderAgendaDay(agendaSelDay);
+  }catch{
+    el.innerHTML='<div style="padding:30px;color:#94a3b8;text-align:center;font-size:13px">No se pudieron cargar los eventos.<br>Comprueba la conexión.</div>';
+  }
+}
+
+// ── PARADAS CERCANAS (bici/taxi) ─────────────────────────────────────────────
+function findNearestBici(lat,lon,n=3){
+  return biciStationsData.map(s=>{const dx=(s.lon-lon)*Math.cos(lat*Math.PI/180)*111320,dy=(s.lat-lat)*111320;return{...s,dist:Math.sqrt(dx*dx+dy*dy)};}).sort((a,b)=>a.dist-b.dist).slice(0,n);
+}
+function findNearestTaxi(lat,lon,n=3){
+  return TAXI_STOPS.map(s=>{const dx=(s.lon-lon)*Math.cos(lat*Math.PI/180)*111320,dy=(s.lat-lat)*111320;return{...s,dist:Math.sqrt(dx*dx+dy*dy)};}).sort((a,b)=>a.dist-b.dist).slice(0,n);
+}
+
+function showNearStation(lat,lon){
+  if(searchMarker){map.removeLayer(searchMarker);searchMarker=null;}
+  searchMarker=L.marker([lat,lon],{zIndexOffset:2000}).addTo(map).bindPopup('Tu ubicación').openPopup();
+  map.setView([lat+0.003,lon],15);
+
+  const el=document.getElementById('near-results');
+  el.style.display='block';
+  const isBici=currentMode==='bici';
+  const items=isBici?findNearestBici(lat,lon):findNearestTaxi(lat,lon);
+  if(!items.length){el.innerHTML='<div style="padding:10px;color:#94a3b8;text-align:center;font-size:12px">'+(isBici?'Datos no disponibles aún, espera un momento.':'Sin paradas cercanas')+'</div>';return;}
+  el.innerHTML=items.map(s=>{
+    const dist=s.dist<1000?Math.round(s.dist)+'m':(s.dist/1000).toFixed(1)+'km';
+    if(isBici){const col=biciColor(s.bikes);return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span style="color:${col};font-weight:700">🚲 ${s.bikes} bicis</span></div></div>`;}
+    return`<div class="near-card"><div class="near-name">${s.name}</div><div class="near-info"><span>📍 ${dist}</span><span><a href="tel:985141111" style="color:#f59e0b;text-decoration:none;font-weight:700">☎ 985 14 11 11</a></span></div></div>`;
+  }).join('');
+}
+
+function nearGps(){
+  if(!navigator.geolocation){alert('Geolocalización no disponible');return}
+  showStatus('Obteniendo ubicación...');
+  navigator.geolocation.getCurrentPosition(p=>{showStatus('');showNearStation(p.coords.latitude,p.coords.longitude);},e=>{showStatus('');alert('Error GPS: '+e.message);},{enableHighAccuracy:true,timeout:10000});
+}
+
+(function(){
+  let nearDeb=null;
+  const ni=document.getElementById('near-inp'),ns=document.getElementById('near-sug');
+  ni.addEventListener('input',function(){
+    clearTimeout(nearDeb);const q=this.value.trim();
+    if(q.length<3){ns.style.display='none';return}
+    nearDeb=setTimeout(async()=>{
+      try{
+        const r=await fetch(`${CARTO_CANDIDATES}?q=${encodeURIComponent(q+' gijon')}&limit=5`);if(!r.ok)return;
+        const data=await r.json();const gij=data.filter(d=>d.muniCode==='33024');
+        if(!gij.length){ns.style.display='none';return}
+        ns.innerHTML='';
+        gij.forEach(d=>{const div=document.createElement('div');div.textContent=d.address;
+          div.addEventListener('click',async()=>{ns.style.display='none';ni.value=d.address;
+            try{const fr=await fetch(`${CARTO_FIND}?q=${encodeURIComponent(d.address+' gijon')}&type=${d.type}&id=${d.id}`);if(!fr.ok)return;
+            const fd=await fr.json();if(fd.lat&&fd.lng)showNearStation(fd.lat,fd.lng);}catch{}
+          });ns.appendChild(div);
+        });ns.style.display='block';
+      }catch{}
+    },400);
+  });
+  document.addEventListener('click',e=>{if(!e.target.closest('#near-panel'))ns.style.display='none';});
+})();
+</script>
+</body>
+</html>

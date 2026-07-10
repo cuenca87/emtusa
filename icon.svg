@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1565C0"/>
+  <!--
+    "g" estilo logo Gijón: trazo grueso redondeado, gancho arriba-derecha,
+    cuenco circular y bucle descendente abierto.
+    Cuenco: centro (256,215) radio ~100. Trazo: 50px.
+  -->
+  <g fill="none" stroke="#fff" stroke-width="50" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Gancho / ear: pequeño gancho arriba-derecha que conecta con el cuenco -->
+    <path d="M 304,112 C 336,93 372,112 362,145 C 356,164 342,165 331,149"/>
+    <!-- Cuenco: arco casi completo en sentido horario (288°) -->
+    <path d="M 331,149 A 100,100 0 1 1 343,265"/>
+    <!-- Descendente + bucle inferior abierto hacia la derecha -->
+    <path d="M 343,265 C 346,332 332,378 296,402
+             C 265,423 226,430 194,420
+             C 162,410 146,388 152,364
+             C 158,340 184,333 210,338
+             C 236,343 260,357 274,374"/>
+  </g>
+</svg>
