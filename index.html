@@ -223,12 +223,13 @@ body{font-family:-apple-system,sans-serif}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 const API="https://emtusasiri.pub.gijon.es/emtusasiri";
 const OSRM="https://router.project-osrm.org/route/v1/driving";
-const LINE_TRAYECTOS={1:[1,2],2:[14,13],4:[9,10,18,19],10:[5,6],15:[11,12],18:[13,14],20:[5,6],41:[1,2],42:[1,2],43:[1,2],44:[4,5],45:[1,2],46:[2,4]};
+const LINE_TRAYECTOS={1:[1,2],2:[3,4],4:[9,10,11,12],10:[5,6],15:[11,12],16:[50,51],18:[15,16],20:[5,6],30:[3,4],35:[6,2],41:[1,2],42:[1,2],43:[1,2],44:[4,5],45:[1,2],46:[2,4],71:[14,15]};
 let TOKEN=null,lineas={},routeLayers={},busLayer=null,hiddenLines=new Set(),loadedRoutes=new Set();
 
 const map=L.map("map",{zoomControl:false}).setView([43.5322,-5.6611],13);
 L.control.zoom({position:"topright"}).addTo(map);
-const baseCarto=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{attribution:'&copy; CARTO',maxZoom:19}).addTo(map);
+const IGN_BASE="https://www.ign.es/wmts/ign-base?layer=IGNBaseTodo&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&format=image/jpeg&TileMatrix={z}&TileRow={y}&TileCol={x}";
+const baseCarto=L.tileLayer(IGN_BASE,{attribution:'Callejero &copy; IGN',maxZoom:19}).addTo(map);
 const basePNOA=L.tileLayer("https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&format=image/jpeg&TileMatrix={z}&TileRow={y}&TileCol={x}",{attribution:'PNOA &copy; IGN',maxZoom:19});
 const baseMTN=L.tileLayer.wms("https://www.ign.es/wms-inspire/mapa-raster?",{layers:"mtn_rasterizado",format:"image/png",transparent:false,attribution:'MTN &copy; IGN',maxZoom:19});
 const baseAMS=L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"AMS_1956-1957",format:"image/png",transparent:false,attribution:'Vuelo 1956 &copy; IGN',maxZoom:19});
@@ -280,7 +281,7 @@ L.control.layers({"Callejero":baseCarto,"PNOA Actualidad":basePNOA,"MTN25":baseM
 // --- Comparar ---
 let compareActive=false,sbsControl=null,cmpLeftLayer=null,cmpRightLayer=null;
 const cmpLayers={
-  carto:()=>L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19}),
+  carto:()=>L.tileLayer(IGN_BASE,{maxZoom:19}),
   pnoa:()=>L.tileLayer("https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&format=image/jpeg&TileMatrix={z}&TileRow={y}&TileCol={x}",{maxZoom:19}),
   mtn:()=>L.tileLayer.wms("https://www.ign.es/wms-inspire/mapa-raster?",{layers:"mtn_rasterizado",format:"image/png",transparent:false,maxZoom:19}),
   pnoa20:()=>L.tileLayer.wms("https://www.ign.es/wms/pnoa-historico?",{layers:"PNOA2020",format:"image/png",transparent:false,maxZoom:19}),
@@ -393,17 +394,28 @@ async function getRouteGeometry(stops){
   return stops;
 }
 
-async function loadAllTrayectos(idlinea){
-  const tids=LINE_TRAYECTOS[idlinea]||[1,2];
+async function fetchTrayectos(idlinea,tids){
   const results=await Promise.all(tids.map(async tid=>{
     try{
       const d=await apiFetch(`trayectos/trayectos/${idlinea}/${tid}`);
-      if(d.paradas&&d.paradas.length>2)
+      if(d.paradas&&d.paradas.length>1)
         return{stops:d.paradas.map(p=>[parseFloat(p.latitud),parseFloat(p.longitud)]),desc:d.descripcion,destino:d.destino};
     }catch{}
     return null;
   }));
   return results.filter(Boolean);
+}
+
+async function loadAllTrayectos(idlinea){
+  const found=await fetchTrayectos(idlinea,LINE_TRAYECTOS[idlinea]||[1,2]);
+  if(found.length)return found;
+  // EMTUSA renumera los trayectos de vez en cuando: si los conocidos ya no existen,
+  // se buscan los actuales y se usan los dos más largos con destinos distintos
+  const all=[];
+  for(let i=1;i<=60;i+=10)all.push(...await fetchTrayectos(idlinea,Array.from({length:10},(_,k)=>i+k)));
+  all.sort((a,b)=>b.stops.length-a.stops.length);
+  const vuelta=all.find(t=>t.destino!==all[0].destino);
+  return vuelta?[all[0],vuelta]:all.slice(0,1);
 }
 
 async function loadRouteForLine(id,line){
@@ -412,7 +424,13 @@ async function loadRouteForLine(id,line){
   showStatus(`Cargando L${line.codigo}...`);
   showProg(5);
   const trayectos=await loadAllTrayectos(id);
-  if(!trayectos.length){showStatus("");hideProg();return}
+  if(!trayectos.length){
+    loadedRoutes.delete(id);
+    hideProg();
+    showStatus(`L${line.codigo}: recorrido no disponible`);
+    setTimeout(()=>showStatus(""),3000);
+    return;
+  }
   showProg(20);
   showStatus(`L${line.codigo}: calculando rutas...`);
   showProg(30);
